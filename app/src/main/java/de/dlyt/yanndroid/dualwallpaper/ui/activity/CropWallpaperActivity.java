@@ -33,6 +33,7 @@ import de.dlyt.yanndroid.dualwallpaper.R;
 import de.dlyt.yanndroid.dualwallpaper.ui.view.CropImageView;
 import de.dlyt.yanndroid.dualwallpaper.ui.view.CropImageView.OverlayMode;
 import de.dlyt.yanndroid.dualwallpaper.utils.BitmapUtil;
+import de.dlyt.yanndroid.dualwallpaper.utils.BitmapUtil.EffectPreset;
 import de.dlyt.yanndroid.dualwallpaper.utils.BitmapUtil.FitBackground;
 import de.dlyt.yanndroid.dualwallpaper.utils.BitmapUtil.ImageEffects;
 import de.dlyt.yanndroid.dualwallpaper.utils.BitmapUtil.ScaleMode;
@@ -46,8 +47,8 @@ import dev.oneuiproject.oneui.layout.ToolbarLayout;
 /**
  * Lightweight, zero-dependency, One UI-styled wallpaper framing & pre-render effects editor.
  * Supports ScaleMode (FILL / FIT / STRETCH), Lock/Home layout guides, optional foldable Cover/Main
- * display profiles, and real-time preview of Dimming, pure-Java StackBlur, Contrast, Vignette,
- * and Grayscale — rendered on a background thread at save time so triggers do zero filter work.
+ * display profiles, 1-tap presets, and real-time preview of Dimming, pure-Java StackBlur, Contrast,
+ * Vignette, and Grayscale — rendered on a background thread at save time so triggers do zero filter work.
  */
 public class CropWallpaperActivity extends AppCompatActivity {
 
@@ -84,6 +85,10 @@ public class CropWallpaperActivity extends AppCompatActivity {
     private Button mBtnFoldableDisplay;
     private Button mBtnOverlay;
     private Button mBtnEffects;
+    private Button mBtnPresetOriginal;
+    private Button mBtnPresetGentleDim;
+    private Button mBtnPresetDeepNight;
+    private Button mBtnPresetLockBlur;
     private View mEffectsPanel;
 
     private SeekBar mSeekDimming;
@@ -242,6 +247,10 @@ public class CropWallpaperActivity extends AppCompatActivity {
         mBtnFoldableDisplay = findViewById(R.id.crop_btn_foldable_display);
         mBtnOverlay = findViewById(R.id.crop_btn_overlay);
         mBtnEffects = findViewById(R.id.crop_btn_effects);
+        mBtnPresetOriginal = findViewById(R.id.crop_preset_original);
+        mBtnPresetGentleDim = findViewById(R.id.crop_preset_gentle_dim);
+        mBtnPresetDeepNight = findViewById(R.id.crop_preset_deep_night);
+        mBtnPresetLockBlur = findViewById(R.id.crop_preset_lock_blur);
         mEffectsPanel = findViewById(R.id.crop_effects_panel);
 
         mSeekDimming = findViewById(R.id.crop_seek_dimming);
@@ -257,6 +266,22 @@ public class CropWallpaperActivity extends AppCompatActivity {
 
         mBtnOverlay.setText(mWallpaperType.home ? R.string.crop_overlay_home : R.string.crop_overlay_lock);
         updateEffectValueLabels();
+    }
+
+    private void applyPreset(EffectPreset preset) {
+        if (preset == null) return;
+        mSeekDimming.setProgress(preset.dimmingPercent);
+        mSeekBlur.setProgress(preset.blurRadius);
+        mSeekContrast.setProgress(preset.contrastPercent - ImageEffects.MIN_CONTRAST);
+        mSeekVignette.setProgress(preset.vignettePercent);
+        mCheckGrayscale.setChecked(preset.grayscale);
+        mCropView.setDimmingPercent(preset.dimmingPercent);
+        mCropView.setBlurRadius(preset.blurRadius);
+        mCropView.setContrastPercent(preset.contrastPercent);
+        mCropView.setVignettePercent(preset.vignettePercent);
+        mCropView.setGrayscale(preset.grayscale);
+        updateEffectValueLabels();
+        updateToolbarHighlights();
     }
 
     private void wireControls() {
@@ -311,6 +336,11 @@ public class CropWallpaperActivity extends AppCompatActivity {
             mEffectsPanel.setVisibility(mEffectsExpanded ? View.VISIBLE : View.GONE);
             updateToolbarHighlights();
         });
+
+        mBtnPresetOriginal.setOnClickListener(v -> applyPreset(EffectPreset.ORIGINAL));
+        mBtnPresetGentleDim.setOnClickListener(v -> applyPreset(EffectPreset.GENTLE_DIM));
+        mBtnPresetDeepNight.setOnClickListener(v -> applyPreset(EffectPreset.DEEP_NIGHT));
+        mBtnPresetLockBlur.setOnClickListener(v -> applyPreset(EffectPreset.LOCK_BLUR));
 
         mSeekDimming.setOnSeekBarChangeListener(new SimpleSeekBarListener() {
             @Override
@@ -431,8 +461,15 @@ public class CropWallpaperActivity extends AppCompatActivity {
         }
 
         styleToggleButton(mBtnOverlay, mCropView.getOverlayMode() != OverlayMode.NONE);
-        boolean effectsActive = mEffectsExpanded || mCropView.getImageEffects().hasVisualFilters();
+        ImageEffects currentEffects = mCropView.getImageEffects();
+        boolean effectsActive = mEffectsExpanded || currentEffects.hasVisualFilters();
         styleToggleButton(mBtnEffects, effectsActive);
+
+        EffectPreset matched = EffectPreset.match(currentEffects);
+        styleToggleButton(mBtnPresetOriginal, matched == EffectPreset.ORIGINAL);
+        styleToggleButton(mBtnPresetGentleDim, matched == EffectPreset.GENTLE_DIM);
+        styleToggleButton(mBtnPresetDeepNight, matched == EffectPreset.DEEP_NIGHT);
+        styleToggleButton(mBtnPresetLockBlur, matched == EffectPreset.LOCK_BLUR);
     }
 
     private void styleToggleButton(Button button, boolean selected) {

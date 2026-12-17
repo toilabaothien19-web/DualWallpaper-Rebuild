@@ -185,4 +185,61 @@
 
     <string name="about_maintainer_credit">"Rebuilt &amp; maintained by FadeX\nOriginal project by Yanndroid (MIT)"</string>
 
+    <string name="preference_trigger_sun">"Sunrise / Sunset"</string>
+    <string name="preference_sun_location_title">"Sun location"</string>
+    <string name="sun_location_not_set">"Not set (default 06:00 – 18:00)"</string>
+    <string name="sun_location_not_set_with_times">"Not set · Default %1$s – %2$s"</string>
+    <string name="sun_location_summary_format">"%1$s · Sunrise %2$s · Sunset %3$s"</string>
+    <string name="sun_location_polar_fallback">"%1$s · Polar region (fallback %2$s – %3$s)"</string>
+    <string name="sun_location_manual_option">"Enter coordinates manually (Latitude / Longitude)"</string>
+    <string name="sun_location_manual_title">"Manual coordinates"</string>
+    <string name="sun_manual_lat_label">"Latitude (-90 to 90)"</string>
+    <string name="sun_manual_lat_hint">"e.g. 21.0285"</string>
+    <string name="sun_manual_lon_label">"Longitude (-180 to 180)"</string>
+    <string name="sun_manual_lon_hint">"e.g. 105.8542"</string>
+    <string name="sun_manual_invalid">"Please enter a valid latitude (-90..90) and longitude (-180..180)."</string>
+    <string name="preference_sun_offsets_title">"Sunrise / Sunset offset"</string>
+    <string name="preference_sun_offsets_default">"Sunrise 0 min · Sunset 0 min"</string>
+    <string name="sun_offsets_summary_format">"Sunrise %1$s min · Sunset %2$s min"</string>
+    <string name="sun_offset_sunrise_label">"Sunrise offset: %1$s min"</string>
+    <string name="sun_offset_sunset_label">"Sunset offset: %1$s min"</string>
+
+    <string name="effect_preset_original">"Original"</string>
+    <string name="effect_preset_gentle_dim">"Gentle dim"</string>
+    <string name="effect_preset_deep_night">"Deep night"</string>
+    <string name="effect_preset_lock_blur">"Lock blur"</string>
+
+    <string name="preference_create_dark_from_light_title">"Create Dark set from Light set"</string>
+    <string name="preference_create_dark_from_light_summary">"Generate pre-rendered dimmed or blurred Dark wallpapers from your saved Light set in one tap."</string>
+    <string name="create_dark_scope_title">"Target screens"</string>
+    <string name="create_dark_scope_both">"Both (Home &amp; Lock)"</string>
+    <string name="create_dark_preset_title">"Dark effect preset"</string>
+    <string name="create_dark_preset_gentle" formatted="false">"Gentle dim (30%)"</string>
+    <string name="create_dark_preset_deep" formatted="false">"Deep night (55% + contrast &amp; vignette)"</string>
+    <string name="create_dark_preset_blur_dim">"Blur + dim (Lock style)"</string>
+    <string name="create_dark_action_generate">"Generate"</string>
+    <string name="create_dark_in_progress">"Generating Dark wallpapers…"</string>
+    <string name="create_dark_success">"Created %1$d Dark wallpaper(s) from your Light set."</string>
+    <string name="create_dark_no_light_source">"No Light wallpaper found for the selected screen(s). Please pick a Light wallpaper first."</string>
+
+    <string name="preference_power_save_dark_title">"Dark wallpaper in Power saving"</string>
+    <string name="preference_power_save_dark_summary">"Automatically switch to Dark wallpapers while Battery Saver is enabled."</string>
+    <string name="preference_power_save_dark_summary_static_note">"Automatically switch to Dark wallpapers in Battery Saver. Instant detection requires the Live Wallpaper service (turn off Static-only mode)."</string>
+
+    <string name="preference_static_only_title">"Static wallpapers only"</string>
+    <string name="preference_static_only_summary">"Apply standard static wallpapers without attaching DualWallpaperService (removes the Live label in Wallpaper &amp; Style)."</string>
+    <string name="static_only_confirm_title">"Enable Static-only mode?"</string>
+    <string name="static_only_confirm_message">"Pros:\n• Removes the \"Live\" label and shows the real static Home preview in One UI Wallpaper &amp; Style.\n• Works seamlessly with Schedule, Sunrise/Sunset, Modes &amp; Routines, and quick shortcuts.\n\nLimitations:\n• On Android 13–16, without the wallpaper service attached, DualWallpaper cannot instantly detect OS Dark Mode or Power Saving changes while closed."</string>
+    <string name="static_only_confirm_enable">"Enable"</string>
+    <string name="static_only_enabled_toast">"Static-only mode enabled and static wallpapers applied."</string>
+    <string name="static_only_disabled_title">"Static-only mode turned off"</string>
+    <string name="static_only_disabled_message">"To restore instant automatic switching with Device Theme, set DualWallpaper as your wallpaper service again."</string>
+    <string name="static_only_live_disabled_toast">"Turn off \"Static wallpapers only\" first to attach the wallpaper service."</string>
+
+    <string name="preference_oneui_double_dimming_title">"Tip: Avoid double-dimming on One UI"</string>
+    <string name="preference_oneui_double_dimming_summary">"If Dark wallpapers look darker than expected, open Settings → Wallpaper and style and turn off \"Dim wallpaper when Dark mode is on\"."</string>
+
+    <string name="diagnostics_source_sun">"Sunrise / Sunset"</string>
+    <string name="diagnostics_source_power_save">"Power saving"</string>
+
 </resources>

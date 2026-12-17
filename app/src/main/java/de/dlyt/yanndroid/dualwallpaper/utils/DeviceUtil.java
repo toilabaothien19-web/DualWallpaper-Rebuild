@@ -263,4 +263,14 @@ public class DeviceUtil {
         PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
         return pm != null && pm.isIgnoringBatteryOptimizations(context.getPackageName());
     }
+
+    public static boolean isPowerSaveMode(Context context) {
+        if (context == null) return false;
+        PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+        return pm != null && pm.isPowerSaveMode();
+    }
+
+    public static boolean isSamsungDevice() {
+        return "samsung".equalsIgnoreCase(Build.MANUFACTURER);
+    }
 }

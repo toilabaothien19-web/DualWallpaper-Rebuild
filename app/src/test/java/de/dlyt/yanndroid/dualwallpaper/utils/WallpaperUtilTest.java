@@ -58,8 +58,10 @@ public class WallpaperUtilTest {
     }
 
     @Test
-    public void shouldUseLiveServiceForHome_onlyWhenLiveActiveAndThemeMode() {
+    public void shouldUseLiveServiceForHome_onlyWhenLiveActiveThemeModeAndNotStaticOnly() {
         assertTrue(WallpaperUtil.shouldUseLiveServiceForHome(true, true));
+        assertTrue(WallpaperUtil.shouldUseLiveServiceForHome(true, true, false));
+        assertFalse(WallpaperUtil.shouldUseLiveServiceForHome(true, true, true));
         assertFalse(WallpaperUtil.shouldUseLiveServiceForHome(true, false));
         assertFalse(WallpaperUtil.shouldUseLiveServiceForHome(false, true));
         assertFalse(WallpaperUtil.shouldUseLiveServiceForHome(false, false));

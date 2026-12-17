@@ -3,6 +3,7 @@ package de.dlyt.yanndroid.dualwallpaper.ui.fragment;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
@@ -14,9 +15,18 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.text.InputType;
 import android.text.format.DateFormat;
 import android.util.TypedValue;
 import android.view.View;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
+import android.widget.ScrollView;
+import android.widget.SeekBar;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
@@ -38,6 +48,7 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 
 import de.dlyt.yanndroid.dualwallpaper.Preferences;
 import de.dlyt.yanndroid.dualwallpaper.R;
@@ -49,7 +60,9 @@ import de.dlyt.yanndroid.dualwallpaper.trigger.TimeTrigger;
 import de.dlyt.yanndroid.dualwallpaper.ui.activity.MainActivity;
 import de.dlyt.yanndroid.dualwallpaper.ui.adapter.ViewPagerAdapter;
 import de.dlyt.yanndroid.dualwallpaper.utils.BackupManager;
+import de.dlyt.yanndroid.dualwallpaper.utils.BitmapUtil;
 import de.dlyt.yanndroid.dualwallpaper.utils.DeviceUtil;
+import de.dlyt.yanndroid.dualwallpaper.utils.SunCalculator;
 import de.dlyt.yanndroid.dualwallpaper.utils.TriggerUtil;
 import de.dlyt.yanndroid.dualwallpaper.utils.WallpaperUtil;
 import dev.oneuiproject.oneui.dialog.StartEndTimePickerDialog;
@@ -71,12 +84,17 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
     private SwitchBarPreference mSwitchBarPreference;
     private DropDownPreference mModePreference;
     private Preference mSchedulePreference;
+    private Preference mSunLocationPreference;
+    private Preference mSunOffsetsPreference;
     private Preference mLiveWallpaperStatusPreference;
     private Preference mExactAlarmStatusPreference;
     private SwitchPreferenceCompat mApplyHomePref;
     private SwitchPreferenceCompat mApplyLockPref;
     private SwitchPreferenceCompat mWaitScreenOffPref;
+    private SwitchPreferenceCompat mPowerSaveDarkPref;
+    private SwitchPreferenceCompat mStaticOnlyPref;
     private SwitchPreferenceCompat mFoldableSeparatePref;
+    private Preference mOneUiDimmingTipPref;
     private Preference mDiagnosticsPreference;
     private int mLastOrientation = Configuration.ORIENTATION_UNDEFINED;
     private boolean mPendingBackupIncludeWallpapers = true;
@@ -167,11 +185,17 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
         mLiveWallpaperStatusPreference = findPreference("live_wallpaper_status");
         mModePreference = findPreference(Preferences.KEY_SERVICE_MODE);
         mSchedulePreference = findPreference("schedule");
+        mSunLocationPreference = findPreference("sun_location");
+        mSunOffsetsPreference = findPreference("sun_offsets");
         mExactAlarmStatusPreference = findPreference("exact_alarm_status");
         mApplyHomePref = findPreference(Preferences.KEY_APPLY_HOME_ENABLED);
         mApplyLockPref = findPreference(Preferences.KEY_APPLY_LOCK_ENABLED);
         mWaitScreenOffPref = findPreference(Preferences.KEY_WAIT_FOR_SCREEN_OFF);
+        mPowerSaveDarkPref = findPreference(Preferences.KEY_POWER_SAVE_DARK_MODE);
+        mStaticOnlyPref = findPreference(Preferences.KEY_STATIC_ONLY_MODE);
         mFoldableSeparatePref = findPreference(Preferences.KEY_FOLDABLE_SEPARATE_DISPLAYS);
+        mOneUiDimmingTipPref = findPreference("oneui_double_dimming_tip");
+        Preference createDarkFromLightPref = findPreference("create_dark_from_light");
         mDiagnosticsPreference = findPreference("diagnostics");
         Preference modesRoutinesPref = findPreference("modes_routines_guide");
         Preference backupExportPref = findPreference("backup_export");
@@ -184,7 +208,7 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
                 if (enabled) {
                     if (mPreferences.changeWithTheme()) {
                         TriggerUtil.startThemeTrigger(mContext);
-                        if (!TriggerUtil.isLiveWallpaperActive(mContext)) {
+                        if (!mPreferences.isStaticOnlyMode() && !TriggerUtil.isLiveWallpaperActive(mContext)) {
                             promptActivateLiveWallpaper();
                         }
                     } else {
@@ -246,14 +270,15 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
         if (mModePreference != null) {
             mModePreference.seslSetSummaryColor(getColoredSummaryColor());
             mModePreference.setOnPreferenceChangeListener((preference, newValue) -> {
-                boolean isThemeMode = Preferences.MODE_THEME.equals(newValue);
-                if (mSchedulePreference != null) {
-                    mSchedulePreference.setVisible(!isThemeMode);
-                }
+                String mode = Preferences.sanitizeServiceMode(newValue != null ? newValue.toString() : Preferences.MODE_THEME);
+                mPreferences.setServiceMode(mode);
+                boolean isThemeMode = Preferences.MODE_THEME.equals(mode);
+                boolean isSunMode = Preferences.MODE_SUN.equals(mode);
+                updateScheduleVisibility(mode);
                 if (mPreferences.isEnabled()) {
                     if (isThemeMode) {
                         TriggerUtil.startThemeTrigger(mContext);
-                        if (!TriggerUtil.isLiveWallpaperActive(mContext)) {
+                        if (!mPreferences.isStaticOnlyMode() && !TriggerUtil.isLiveWallpaperActive(mContext)) {
                             promptActivateLiveWallpaper();
                         }
                     } else {
@@ -261,12 +286,14 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
                     }
                 }
                 updateStatusPreferences(mPreferences.isEnabled(), isThemeMode);
+                if (isSunMode && !mPreferences.hasSunLocation()) {
+                    showSunLocationDialog();
+                }
                 return true;
             });
         }
 
         if (mSchedulePreference != null) {
-            mSchedulePreference.setVisible(!mPreferences.changeWithTheme());
             mSchedulePreference.seslSetSummaryColor(getColoredSummaryColor());
             mSchedulePreference.setSummary(getScheduleSummary(mContext, mPreferences.getScheduleStart(), mPreferences.getScheduleEnd()));
             mSchedulePreference.setOnPreferenceClickListener(preference -> {
@@ -277,10 +304,26 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
                         (startTime, endTime) -> {
                             mSchedulePreference.setSummary(getScheduleSummary(mContext, startTime, endTime));
                             mPreferences.setScheduleTime(startTime, endTime);
-                            if (mPreferences.isEnabled() && !mPreferences.changeWithTheme()) {
+                            if (mPreferences.isEnabled() && mPreferences.isTimeMode()) {
                                 TriggerUtil.startTimeTrigger(mContext);
                             }
                         }).show();
+                return true;
+            });
+        }
+
+        if (mSunLocationPreference != null) {
+            mSunLocationPreference.seslSetSummaryColor(getColoredSummaryColor());
+            mSunLocationPreference.setOnPreferenceClickListener(preference -> {
+                showSunLocationDialog();
+                return true;
+            });
+        }
+
+        if (mSunOffsetsPreference != null) {
+            mSunOffsetsPreference.seslSetSummaryColor(getColoredSummaryColor());
+            mSunOffsetsPreference.setOnPreferenceClickListener(preference -> {
+                showSunOffsetsDialog();
                 return true;
             });
         }
@@ -331,6 +374,36 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
             });
         }
 
+        if (mPowerSaveDarkPref != null) {
+            mPowerSaveDarkPref.setOnPreferenceChangeListener((preference, newValue) -> {
+                boolean enabled = Boolean.TRUE.equals(newValue);
+                mPreferences.setPowerSaveDarkMode(enabled);
+                if (mPreferences.isEnabled() && !mPreferences.isAutomationPaused()
+                        && DeviceUtil.isPowerSaveMode(mContext)) {
+                    TriggerUtil.applyNow(mContext, "power_save");
+                    updateDiagnosticsSummary();
+                }
+                return true;
+            });
+        }
+
+        if (mStaticOnlyPref != null) {
+            mStaticOnlyPref.setOnPreferenceChangeListener((preference, newValue) -> {
+                boolean enableStatic = Boolean.TRUE.equals(newValue);
+                if (enableStatic) {
+                    showEnableStaticOnlyConfirmDialog();
+                    return false;
+                }
+                mPreferences.setStaticOnlyMode(false);
+                updateStatusPreferences(mPreferences.isEnabled(), mPreferences.changeWithTheme());
+                updatePowerSaveSummary();
+                if (mPreferences.changeWithTheme() && !TriggerUtil.isLiveWallpaperActive(mContext)) {
+                    showReactivateLiveWallpaperDialog();
+                }
+                return true;
+            });
+        }
+
         if (mFoldableSeparatePref != null) {
             boolean isFoldable = DeviceUtil.isFoldableDevice(mContext);
             mFoldableSeparatePref.setVisible(isFoldable);
@@ -338,6 +411,17 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
                 boolean separate = Boolean.TRUE.equals(newValue);
                 mPreferences.setFoldableSeparateDisplays(separate);
                 DualWallpaperService.requestRefresh(mContext);
+                return true;
+            });
+        }
+
+        if (mOneUiDimmingTipPref != null) {
+            mOneUiDimmingTipPref.setVisible(DeviceUtil.isSamsungDevice());
+        }
+
+        if (createDarkFromLightPref != null) {
+            createDarkFromLightPref.setOnPreferenceClickListener(preference -> {
+                showCreateDarkFromLightDialog();
                 return true;
             });
         }
@@ -378,6 +462,9 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
             });
         }
 
+        updateScheduleVisibility(mPreferences.getServiceMode());
+        updateSunPreferencesSummary();
+        updatePowerSaveSummary();
         updateStatusPreferences(mPreferences.isEnabled(), mPreferences.changeWithTheme());
         updateDiagnosticsSummary();
     }
@@ -405,7 +492,9 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
         if (mPreferences.isEnabled()) {
             if (mPreferences.isPendingApply()) {
                 ScreenOffQueue.recoverIfPending(mContext);
-            } else if (mPreferences.changeWithTheme() && TriggerUtil.isLiveWallpaperActive(mContext)) {
+            } else if (mPreferences.changeWithTheme()
+                    && !mPreferences.isStaticOnlyMode()
+                    && TriggerUtil.isLiveWallpaperActive(mContext)) {
                 TriggerUtil.startThemeTrigger(mContext);
             } else if (!mPreferences.changeWithTheme()) {
                 TimeTrigger.scheduleAlarms(mContext);
@@ -415,17 +504,19 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
     }
 
     private void syncUiFromPreferences() {
+        String mode = mPreferences.getServiceMode();
         if (mSwitchBarPreference != null) {
             mSwitchBarPreference.setChecked(mPreferences.isEnabled());
         }
         if (mModePreference != null) {
-            mModePreference.setValue(mPreferences.getServiceMode());
+            mModePreference.setValue(mode);
         }
+        updateScheduleVisibility(mode);
         if (mSchedulePreference != null) {
-            mSchedulePreference.setVisible(!mPreferences.changeWithTheme());
             mSchedulePreference.setSummary(getScheduleSummary(
                     mContext, mPreferences.getScheduleStart(), mPreferences.getScheduleEnd()));
         }
+        updateSunPreferencesSummary();
         if (mApplyHomePref != null) {
             mApplyHomePref.setChecked(mPreferences.isApplyHomeEnabled());
         }
@@ -435,11 +526,407 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
         if (mWaitScreenOffPref != null) {
             mWaitScreenOffPref.setChecked(mPreferences.isWaitForScreenOff());
         }
+        if (mPowerSaveDarkPref != null) {
+            mPowerSaveDarkPref.setChecked(mPreferences.isPowerSaveDarkMode());
+        }
+        if (mStaticOnlyPref != null) {
+            mStaticOnlyPref.setChecked(mPreferences.isStaticOnlyMode());
+        }
         if (mFoldableSeparatePref != null && mFoldableSeparatePref.isVisible()) {
             mFoldableSeparatePref.setChecked(mPreferences.isFoldableSeparateDisplays());
         }
+        updatePowerSaveSummary();
         updateStatusPreferences(mPreferences.isEnabled(), mPreferences.changeWithTheme());
         updateDiagnosticsSummary();
+    }
+
+    private void updateScheduleVisibility(String mode) {
+        boolean isTime = Preferences.MODE_TIME.equals(mode);
+        boolean isSun = Preferences.MODE_SUN.equals(mode);
+        if (mSchedulePreference != null) {
+            mSchedulePreference.setVisible(isTime);
+        }
+        if (mSunLocationPreference != null) {
+            mSunLocationPreference.setVisible(isSun);
+        }
+        if (mSunOffsetsPreference != null) {
+            mSunOffsetsPreference.setVisible(isSun);
+        }
+    }
+
+    private void updatePowerSaveSummary() {
+        if (mPowerSaveDarkPref == null) return;
+        mPowerSaveDarkPref.setSummary(mPreferences.isStaticOnlyMode()
+                ? R.string.preference_power_save_dark_summary_static_note
+                : R.string.preference_power_save_dark_summary);
+    }
+
+    private void updateSunPreferencesSummary() {
+        if (mContext == null) return;
+        if (mSunLocationPreference != null) {
+            SunCalculator.SunTimes sun = mPreferences.getTodaySunTimes();
+            String riseStr = formatMinutesOfDay(mContext, sun.sunriseMinutes);
+            String setStr = formatMinutesOfDay(mContext, sun.sunsetMinutes);
+            if (!mPreferences.hasSunLocation()) {
+                mSunLocationPreference.setSummary(mContext.getString(
+                        R.string.sun_location_not_set_with_times, riseStr, setStr));
+            } else {
+                String label = mPreferences.getSunLocationLabel();
+                if (label.isEmpty()) {
+                    label = String.format(Locale.US, "%.2f, %.2f", mPreferences.getSunLat(), mPreferences.getSunLon());
+                }
+                if (sun.isPolarFallback()) {
+                    mSunLocationPreference.setSummary(mContext.getString(
+                            R.string.sun_location_polar_fallback, label, riseStr, setStr));
+                } else {
+                    mSunLocationPreference.setSummary(mContext.getString(
+                            R.string.sun_location_summary_format, label, riseStr, setStr));
+                }
+            }
+        }
+        if (mSunOffsetsPreference != null) {
+            String riseOff = formatSignedMinutes(mPreferences.getSunriseOffsetMin());
+            String setOff = formatSignedMinutes(mPreferences.getSunsetOffsetMin());
+            mSunOffsetsPreference.setSummary(mContext.getString(
+                    R.string.sun_offsets_summary_format, riseOff, setOff));
+        }
+    }
+
+    private String formatSignedMinutes(int minutes) {
+        if (minutes > 0) {
+            return "+" + minutes;
+        }
+        return String.valueOf(minutes);
+    }
+
+    private static String formatMinutesOfDay(Context context, int minutesOfDay) {
+        int safe = SunCalculator.normalizeMinuteOfDay(minutesOfDay);
+        Calendar cal = Calendar.getInstance();
+        cal.set(Calendar.HOUR_OF_DAY, safe / 60);
+        cal.set(Calendar.MINUTE, safe % 60);
+        cal.set(Calendar.SECOND, 0);
+        cal.set(Calendar.MILLISECOND, 0);
+        return DateFormat.getTimeFormat(context).format(new Date(cal.getTimeInMillis()));
+    }
+
+    private void showSunLocationDialog() {
+        if (mContext == null) return;
+        List<SunCalculator.CityPreset> cities = SunCalculator.CITY_PRESETS;
+        CharSequence[] items = new CharSequence[cities.size() + 1];
+        for (int i = 0; i < cities.size(); i++) {
+            items[i] = cities.get(i).name;
+        }
+        items[cities.size()] = mContext.getString(R.string.sun_location_manual_option);
+
+        new AlertDialog.Builder(mContext)
+                .setTitle(R.string.preference_sun_location_title)
+                .setItems(items, (dialog, which) -> {
+                    if (which >= 0 && which < cities.size()) {
+                        SunCalculator.CityPreset city = cities.get(which);
+                        applySunLocation(city.latitude, city.longitude, city.name);
+                    } else if (which == cities.size()) {
+                        showManualSunCoordinatesDialog();
+                    }
+                })
+                .setNegativeButton(R.string.common_cancel, null)
+                .show();
+    }
+
+    private void showManualSunCoordinatesDialog() {
+        if (mContext == null) return;
+        int padH = dpToPx(24);
+        int padV = dpToPx(12);
+        LinearLayout container = new LinearLayout(mContext);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setPadding(padH, padV, padH, padV);
+
+        TextView latLabel = new TextView(mContext);
+        latLabel.setText(R.string.sun_manual_lat_label);
+        container.addView(latLabel);
+
+        EditText latInput = new EditText(mContext);
+        latInput.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL | InputType.TYPE_NUMBER_FLAG_SIGNED);
+        latInput.setHint(R.string.sun_manual_lat_hint);
+        if (mPreferences.hasSunLocation()) {
+            latInput.setText(String.format(Locale.US, "%.4f", mPreferences.getSunLat()));
+        }
+        container.addView(latInput);
+
+        TextView lonLabel = new TextView(mContext);
+        lonLabel.setText(R.string.sun_manual_lon_label);
+        lonLabel.setPadding(0, dpToPx(10), 0, 0);
+        container.addView(lonLabel);
+
+        EditText lonInput = new EditText(mContext);
+        lonInput.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL | InputType.TYPE_NUMBER_FLAG_SIGNED);
+        lonInput.setHint(R.string.sun_manual_lon_hint);
+        if (mPreferences.hasSunLocation()) {
+            lonInput.setText(String.format(Locale.US, "%.4f", mPreferences.getSunLon()));
+        }
+        container.addView(lonInput);
+
+        AlertDialog dialog = new AlertDialog.Builder(mContext)
+                .setTitle(R.string.sun_location_manual_title)
+                .setView(container)
+                .setPositiveButton(R.string.crop_done, null)
+                .setNegativeButton(R.string.common_cancel, null)
+                .create();
+
+        dialog.setOnShowListener(d -> {
+            Button ok = dialog.getButton(DialogInterface.BUTTON_POSITIVE);
+            if (ok != null) {
+                ok.setOnClickListener(v -> {
+                    String latText = latInput.getText() != null ? latInput.getText().toString().trim().replace(',', '.') : "";
+                    String lonText = lonInput.getText() != null ? lonInput.getText().toString().trim().replace(',', '.') : "";
+                    try {
+                        double lat = Double.parseDouble(latText);
+                        double lon = Double.parseDouble(lonText);
+                        if (!SunCalculator.isValidCoordinates(lat, lon)) {
+                            Toast.makeText(mContext, R.string.sun_manual_invalid, Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        String label = String.format(Locale.US, "%.2f°, %.2f°", lat, lon);
+                        applySunLocation(lat, lon, label);
+                        dialog.dismiss();
+                    } catch (NumberFormatException e) {
+                        Toast.makeText(mContext, R.string.sun_manual_invalid, Toast.LENGTH_SHORT).show();
+                    }
+                });
+            }
+        });
+        dialog.show();
+    }
+
+    private void applySunLocation(double lat, double lon, String label) {
+        mPreferences.setSunLocation(lat, lon, label);
+        updateSunPreferencesSummary();
+        if (mPreferences.isEnabled() && mPreferences.isSunMode()) {
+            TriggerUtil.startTimeTrigger(mContext);
+        }
+    }
+
+    private void showSunOffsetsDialog() {
+        if (mContext == null) return;
+        final int[] riseOffset = new int[]{mPreferences.getSunriseOffsetMin()};
+        final int[] setOffset = new int[]{mPreferences.getSunsetOffsetMin()};
+
+        int padH = dpToPx(24);
+        int padV = dpToPx(12);
+        LinearLayout container = new LinearLayout(mContext);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setPadding(padH, padV, padH, padV);
+
+        TextView riseLabel = new TextView(mContext);
+        riseLabel.setText(mContext.getString(R.string.sun_offset_sunrise_label, formatSignedMinutes(riseOffset[0])));
+        container.addView(riseLabel);
+
+        SeekBar riseSeek = new SeekBar(mContext);
+        riseSeek.setMax(SunCalculator.MAX_OFFSET_MIN - SunCalculator.MIN_OFFSET_MIN);
+        riseSeek.setProgress(riseOffset[0] - SunCalculator.MIN_OFFSET_MIN);
+        riseSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                riseOffset[0] = SunCalculator.MIN_OFFSET_MIN + progress;
+                riseLabel.setText(mContext.getString(R.string.sun_offset_sunrise_label, formatSignedMinutes(riseOffset[0])));
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {
+            }
+        });
+        container.addView(riseSeek);
+
+        TextView setLabel = new TextView(mContext);
+        setLabel.setPadding(0, dpToPx(14), 0, 0);
+        setLabel.setText(mContext.getString(R.string.sun_offset_sunset_label, formatSignedMinutes(setOffset[0])));
+        container.addView(setLabel);
+
+        SeekBar setSeek = new SeekBar(mContext);
+        setSeek.setMax(SunCalculator.MAX_OFFSET_MIN - SunCalculator.MIN_OFFSET_MIN);
+        setSeek.setProgress(setOffset[0] - SunCalculator.MIN_OFFSET_MIN);
+        setSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                setOffset[0] = SunCalculator.MIN_OFFSET_MIN + progress;
+                setLabel.setText(mContext.getString(R.string.sun_offset_sunset_label, formatSignedMinutes(setOffset[0])));
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {
+            }
+        });
+        container.addView(setSeek);
+
+        new AlertDialog.Builder(mContext)
+                .setTitle(R.string.preference_sun_offsets_title)
+                .setView(container)
+                .setPositiveButton(R.string.crop_done, (dialog, which) -> {
+                    mPreferences.setSunOffsets(riseOffset[0], setOffset[0]);
+                    updateSunPreferencesSummary();
+                    if (mPreferences.isEnabled() && mPreferences.isSunMode()) {
+                        TriggerUtil.startTimeTrigger(mContext);
+                    }
+                })
+                .setNeutralButton(R.string.crop_reset, (dialog, which) -> {
+                    mPreferences.setSunOffsets(0, 0);
+                    updateSunPreferencesSummary();
+                    if (mPreferences.isEnabled() && mPreferences.isSunMode()) {
+                        TriggerUtil.startTimeTrigger(mContext);
+                    }
+                })
+                .setNegativeButton(R.string.common_cancel, null)
+                .show();
+    }
+
+    private void showEnableStaticOnlyConfirmDialog() {
+        if (mContext == null) return;
+        new AlertDialog.Builder(mContext)
+                .setTitle(R.string.static_only_confirm_title)
+                .setMessage(R.string.static_only_confirm_message)
+                .setPositiveButton(R.string.static_only_confirm_enable, (dialog, which) -> {
+                    mPreferences.setStaticOnlyMode(true);
+                    if (mStaticOnlyPref != null) {
+                        mStaticOnlyPref.setChecked(true);
+                    }
+                    mPreferences.clearAllAppliedState();
+                    TriggerUtil.applyNow(mContext, "manual");
+                    updateStatusPreferences(mPreferences.isEnabled(), mPreferences.changeWithTheme());
+                    updatePowerSaveSummary();
+                    Toast.makeText(mContext, R.string.static_only_enabled_toast, Toast.LENGTH_LONG).show();
+                })
+                .setNegativeButton(R.string.common_cancel, null)
+                .show();
+    }
+
+    private void showReactivateLiveWallpaperDialog() {
+        if (mContext == null) return;
+        new AlertDialog.Builder(mContext)
+                .setTitle(R.string.static_only_disabled_title)
+                .setMessage(R.string.static_only_disabled_message)
+                .setPositiveButton(R.string.related_set_live_wallpaper, (dialog, which) -> promptActivateLiveWallpaper())
+                .setNegativeButton(R.string.diagnostics_close, null)
+                .show();
+    }
+
+    private void showCreateDarkFromLightDialog() {
+        if (mContext == null || mWallpaperUtil == null) return;
+        int padH = dpToPx(24);
+        int padV = dpToPx(12);
+        ScrollView scroll = new ScrollView(mContext);
+        LinearLayout container = new LinearLayout(mContext);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setPadding(padH, padV, padH, padV);
+        scroll.addView(container);
+
+        TextView scopeTitle = new TextView(mContext);
+        scopeTitle.setText(R.string.create_dark_scope_title);
+        scopeTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        container.addView(scopeTitle);
+
+        RadioGroup scopeGroup = new RadioGroup(mContext);
+        RadioButton rbBoth = new RadioButton(mContext);
+        rbBoth.setId(View.generateViewId());
+        rbBoth.setText(R.string.create_dark_scope_both);
+        scopeGroup.addView(rbBoth);
+
+        RadioButton rbHome = new RadioButton(mContext);
+        rbHome.setId(View.generateViewId());
+        rbHome.setText(R.string.home_screen);
+        scopeGroup.addView(rbHome);
+
+        RadioButton rbLock = new RadioButton(mContext);
+        rbLock.setId(View.generateViewId());
+        rbLock.setText(R.string.lock_screen);
+        scopeGroup.addView(rbLock);
+
+        scopeGroup.check(rbBoth.getId());
+        container.addView(scopeGroup);
+
+        TextView presetTitle = new TextView(mContext);
+        presetTitle.setPadding(0, dpToPx(14), 0, 0);
+        presetTitle.setText(R.string.create_dark_preset_title);
+        presetTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        container.addView(presetTitle);
+
+        RadioGroup presetGroup = new RadioGroup(mContext);
+        RadioButton rbGentle = new RadioButton(mContext);
+        rbGentle.setId(View.generateViewId());
+        rbGentle.setText(R.string.create_dark_preset_gentle);
+        presetGroup.addView(rbGentle);
+
+        RadioButton rbDeep = new RadioButton(mContext);
+        rbDeep.setId(View.generateViewId());
+        rbDeep.setText(R.string.create_dark_preset_deep);
+        presetGroup.addView(rbDeep);
+
+        RadioButton rbBlurDim = new RadioButton(mContext);
+        rbBlurDim.setId(View.generateViewId());
+        rbBlurDim.setText(R.string.create_dark_preset_blur_dim);
+        presetGroup.addView(rbBlurDim);
+
+        presetGroup.check(rbGentle.getId());
+        container.addView(presetGroup);
+
+        new AlertDialog.Builder(mContext)
+                .setTitle(R.string.preference_create_dark_from_light_title)
+                .setView(scroll)
+                .setPositiveButton(R.string.create_dark_action_generate, (dialog, which) -> {
+                    int scopeId = scopeGroup.getCheckedRadioButtonId();
+                    boolean includeHome = (scopeId == rbBoth.getId() || scopeId == rbHome.getId());
+                    boolean includeLock = (scopeId == rbBoth.getId() || scopeId == rbLock.getId());
+
+                    int presetId = presetGroup.getCheckedRadioButtonId();
+                    BitmapUtil.EffectPreset preset;
+                    if (presetId == rbDeep.getId()) {
+                        preset = BitmapUtil.EffectPreset.DEEP_NIGHT;
+                    } else if (presetId == rbBlurDim.getId()) {
+                        preset = BitmapUtil.EffectPreset.LOCK_BLUR;
+                    } else {
+                        preset = BitmapUtil.EffectPreset.GENTLE_DIM;
+                    }
+
+                    Toast.makeText(mContext, R.string.create_dark_in_progress, Toast.LENGTH_SHORT).show();
+                    mWallpaperUtil.generateDarkFromLightAsync(includeHome, includeLock, preset.toImageEffects(),
+                            new WallpaperUtil.GenerateDarkCallback() {
+                                @Override
+                                public void onSuccess(int generatedCount) {
+                                    if (!isAdded() || mContext == null) return;
+                                    if (mAdapter != null) {
+                                        mAdapter.notifyItemChanged(1);
+                                    }
+                                    updateDiagnosticsSummary();
+                                    Toast.makeText(mContext,
+                                            mContext.getString(R.string.create_dark_success, generatedCount),
+                                            Toast.LENGTH_LONG).show();
+                                }
+
+                                @Override
+                                public void onNoLightSource() {
+                                    if (!isAdded() || mContext == null) return;
+                                    Toast.makeText(mContext, R.string.create_dark_no_light_source, Toast.LENGTH_LONG).show();
+                                }
+
+                                @Override
+                                public void onError(Exception e) {
+                                    if (!isAdded() || mContext == null) return;
+                                    Toast.makeText(mContext, R.string.error_saving_wallpaper, Toast.LENGTH_LONG).show();
+                                }
+                            });
+                })
+                .setNegativeButton(R.string.common_cancel, null)
+                .show();
+    }
+
+    private int dpToPx(int dp) {
+        return Math.round(dp * getResources().getDisplayMetrics().density);
     }
 
     private void showModesRoutinesGuideDialog() {
@@ -515,7 +1002,10 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
 
     private void updateStatusPreferences(boolean enabled, boolean isThemeMode) {
         if (mLiveWallpaperStatusPreference != null) {
-            boolean showLivePrompt = enabled && isThemeMode && !TriggerUtil.isLiveWallpaperActive(mContext);
+            boolean showLivePrompt = enabled
+                    && isThemeMode
+                    && !mPreferences.isStaticOnlyMode()
+                    && !TriggerUtil.isLiveWallpaperActive(mContext);
             mLiveWallpaperStatusPreference.setVisible(showLivePrompt);
         }
         if (mExactAlarmStatusPreference != null) {
@@ -610,6 +1100,10 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
                 return mContext.getString(R.string.diagnostics_source_theme);
             case "time":
                 return mContext.getString(R.string.diagnostics_source_time);
+            case "sun":
+                return mContext.getString(R.string.diagnostics_source_sun);
+            case "power_save":
+                return mContext.getString(R.string.diagnostics_source_power_save);
             case "boot":
                 return mContext.getString(R.string.diagnostics_source_boot);
             case "screen_off":
@@ -735,10 +1229,18 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
     private void setRelativeLinkCard() {
         if (mRelativeLinkCard == null) {
             mRelativeLinkCard = PreferenceUtils.createRelatedCard(mContext);
-            mRelativeLinkCard.addButton(
-                    mContext.getString(R.string.related_set_live_wallpaper),
-                    v -> promptActivateLiveWallpaper()
-            );
+            if (!mPreferences.isStaticOnlyMode()) {
+                mRelativeLinkCard.addButton(
+                        mContext.getString(R.string.related_set_live_wallpaper),
+                        v -> {
+                            if (mPreferences.isStaticOnlyMode()) {
+                                Toast.makeText(mContext, R.string.static_only_live_disabled_toast, Toast.LENGTH_LONG).show();
+                            } else {
+                                promptActivateLiveWallpaper();
+                            }
+                        }
+                );
+            }
             mRelativeLinkCard.addButton(
                     mContext.getString(R.string.related_display_settings),
                     v -> safeStartActivityWithFallbacks(new Intent(Settings.ACTION_DISPLAY_SETTINGS))

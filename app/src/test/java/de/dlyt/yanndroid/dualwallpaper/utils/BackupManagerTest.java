@@ -183,4 +183,66 @@ public class BackupManagerTest {
             // Expected
         }
     }
+
+    @Test
+    public void serializeAndParseManifestJson_roundTripsSunPowerSaveAndStaticOnlyKeys() throws Exception {
+        BackupManager.BackupPayload original = new BackupManager.BackupPayload(
+                BackupManager.SCHEMA_VERSION,
+                "0.3.0",
+                1_766_000_000_000L,
+                false,
+                0,
+                true,
+                Preferences.MODE_SUN,
+                1140,
+                420,
+                true,
+                true,
+                true,
+                false,
+                true,
+                false,
+                21.0285,
+                105.8542,
+                "Hà Nội",
+                -15,
+                20,
+                true,
+                true
+        );
+
+        String json = BackupManager.serializeManifestJson(original);
+        BackupManager.BackupPayload parsed = BackupManager.parseManifestJson(json);
+
+        assertEquals(Preferences.MODE_SUN, parsed.serviceMode);
+        assertEquals(21.0285, parsed.sunLat, 0.0001);
+        assertEquals(105.8542, parsed.sunLon, 0.0001);
+        assertEquals("Hà Nội", parsed.sunLocationLabel);
+        assertEquals(-15, parsed.sunriseOffsetMin);
+        assertEquals(20, parsed.sunsetOffsetMin);
+        assertTrue(parsed.powerSaveDarkMode);
+        assertTrue(parsed.staticOnlyMode);
+    }
+
+    @Test
+    public void parseManifestJson_olderV1ManifestWithoutNewKeysUsesSafeDefaults() throws Exception {
+        String olderJson = "{\n"
+                + "  \"schemaVersion\": 1,\n"
+                + "  \"appVersion\": \"0.3.0-b16\",\n"
+                + "  \"exportedAt\": 1765000000000,\n"
+                + "  \"preferences\": {\n"
+                + "    \"service_enabled\": true,\n"
+                + "    \"service_mode\": \"0\"\n"
+                + "  }\n"
+                + "}";
+
+        BackupManager.BackupPayload parsed = BackupManager.parseManifestJson(olderJson);
+        assertTrue(Double.isNaN(parsed.sunLat));
+        assertTrue(Double.isNaN(parsed.sunLon));
+        assertEquals("", parsed.sunLocationLabel);
+        assertEquals(0, parsed.sunriseOffsetMin);
+        assertEquals(0, parsed.sunsetOffsetMin);
+        assertFalse(parsed.powerSaveDarkMode);
+        assertFalse(parsed.staticOnlyMode);
+    }
 }

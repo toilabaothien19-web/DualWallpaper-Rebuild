@@ -7,6 +7,7 @@ import org.junit.Test;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 public class BitmapUtilTest {
@@ -188,5 +189,32 @@ public class BitmapUtilTest {
         BitmapUtil.stackBlurPixels(null, 10, 10, 5);
         BitmapUtil.stackBlurPixels(new int[]{0xFF000000}, 1, 1, 5);
         BitmapUtil.stackBlurPixels(pixels, w, h, 0);
+    }
+
+    @Test
+    public void effectPresets_matchAndDetectManualDeviation() {
+        assertEquals(BitmapUtil.EffectPreset.ORIGINAL,
+                BitmapUtil.EffectPreset.match(BitmapUtil.ImageEffects.identity()));
+
+        BitmapUtil.ImageEffects gentle = BitmapUtil.EffectPreset.GENTLE_DIM.toImageEffects();
+        assertEquals(30, gentle.dimmingPercent);
+        assertEquals(0, gentle.blurRadius);
+        assertEquals(BitmapUtil.EffectPreset.GENTLE_DIM, BitmapUtil.EffectPreset.match(gentle));
+
+        BitmapUtil.ImageEffects deep = BitmapUtil.EffectPreset.DEEP_NIGHT.toImageEffects();
+        assertEquals(55, deep.dimmingPercent);
+        assertEquals(112, deep.contrastPercent);
+        assertEquals(20, deep.vignettePercent);
+        assertEquals(BitmapUtil.EffectPreset.DEEP_NIGHT, BitmapUtil.EffectPreset.match(deep));
+
+        BitmapUtil.ImageEffects lockBlur = BitmapUtil.EffectPreset.LOCK_BLUR.toImageEffects();
+        assertEquals(15, lockBlur.dimmingPercent);
+        assertEquals(12, lockBlur.blurRadius);
+        assertEquals(BitmapUtil.EffectPreset.LOCK_BLUR, BitmapUtil.EffectPreset.match(lockBlur));
+
+        // Custom slider values deviate from all presets -> match() returns null
+        BitmapUtil.ImageEffects custom = new BitmapUtil.ImageEffects(
+                BitmapUtil.ScaleMode.FILL, BitmapUtil.FitBackground.BLUR, 42, 0, 100, 0, false);
+        assertNull(BitmapUtil.EffectPreset.match(custom));
     }
 }

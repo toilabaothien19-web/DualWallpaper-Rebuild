@@ -181,4 +181,61 @@
     <string name="shortcut_toast_reapplied">"Đang áp dụng lại hình nền hiện tại…"</string>
 
     <string name="about_maintainer_credit">"Phát triển lại &amp; duy trì bởi FadeX\nDự án gốc của Yanndroid (MIT)"</string>
+
+    <string name="preference_trigger_sun">"Bình minh / Hoàng hôn"</string>
+    <string name="preference_sun_location_title">"Vị trí Mặt trời"</string>
+    <string name="sun_location_not_set">"Chưa chọn (mặc định 06:00 – 18:00)"</string>
+    <string name="sun_location_not_set_with_times">"Chưa chọn · Mặc định %1$s – %2$s"</string>
+    <string name="sun_location_summary_format">"%1$s · Bình minh %2$s · Hoàng hôn %3$s"</string>
+    <string name="sun_location_polar_fallback">"%1$s · Vùng cực địa (dùng mặc định %2$s – %3$s)"</string>
+    <string name="sun_location_manual_option">"Nhập tọa độ thủ công (Vĩ độ / Kinh độ)"</string>
+    <string name="sun_location_manual_title">"Nhập tọa độ thủ công"</string>
+    <string name="sun_manual_lat_label">"Vĩ độ (-90 đến 90)"</string>
+    <string name="sun_manual_lat_hint">"Ví dụ: 21.0285"</string>
+    <string name="sun_manual_lon_label">"Kinh độ (-180 đến 180)"</string>
+    <string name="sun_manual_lon_hint">"Ví dụ: 105.8542"</string>
+    <string name="sun_manual_invalid">"Vui lòng nhập vĩ độ (-90..90) và kinh độ (-180..180) hợp lệ."</string>
+    <string name="preference_sun_offsets_title">"Độ lệch Bình minh / Hoàng hôn"</string>
+    <string name="preference_sun_offsets_default">"Bình minh 0 phút · Hoàng hôn 0 phút"</string>
+    <string name="sun_offsets_summary_format">"Bình minh %1$s phút · Hoàng hôn %2$s phút"</string>
+    <string name="sun_offset_sunrise_label">"Độ lệch Bình minh: %1$s phút"</string>
+    <string name="sun_offset_sunset_label">"Độ lệch Hoàng hôn: %1$s phút"</string>
+
+    <string name="effect_preset_original">"Gốc"</string>
+    <string name="effect_preset_gentle_dim">"Dịu nhẹ"</string>
+    <string name="effect_preset_deep_night">"Đêm sâu"</string>
+    <string name="effect_preset_lock_blur">"Mờ nền khóa"</string>
+
+    <string name="preference_create_dark_from_light_title">"Tạo bộ Tối từ bộ Sáng"</string>
+    <string name="preference_create_dark_from_light_summary">"Tự dựng sẵn hình nền Tối (làm tối hoặc làm mờ) từ bộ ảnh Sáng hiện có chỉ với 1 chạm."</string>
+    <string name="create_dark_scope_title">"Phạm vi áp dụng"</string>
+    <string name="create_dark_scope_both">"Cả hai (Màn hình chính &amp; khóa)"</string>
+    <string name="create_dark_preset_title">"Hiệu ứng áp dụng"</string>
+    <string name="create_dark_preset_gentle" formatted="false">"Dịu nhẹ (tối 30%)"</string>
+    <string name="create_dark_preset_deep" formatted="false">"Đêm sâu (tối 55% + tương phản &amp; tối góc)"</string>
+    <string name="create_dark_preset_blur_dim">"Mờ + Tối (kiểu màn hình khóa)"</string>
+    <string name="create_dark_action_generate">"Tạo ngay"</string>
+    <string name="create_dark_in_progress">"Đang tạo bộ hình nền Tối…"</string>
+    <string name="create_dark_success">"Đã tạo %1$d hình nền Tối từ bộ ảnh Sáng."</string>
+    <string name="create_dark_no_light_source">"Chưa có ảnh Sáng ở màn hình đã chọn. Vui lòng chọn ảnh Sáng trước."</string>
+
+    <string name="preference_power_save_dark_title">"Tự chuyển bộ Tối khi bật Tiết kiệm pin"</string>
+    <string name="preference_power_save_dark_summary">"Tự động chuyển sang hình nền Tối khi chế độ Tiết kiệm pin đang bật."</string>
+    <string name="preference_power_save_dark_summary_static_note">"Tự chuyển bộ Tối khi bật Tiết kiệm pin. Để tự bắt tức thì cần dịch vụ hình nền đang hoạt động (tắt chế độ Chỉ dùng ảnh tĩnh)."</string>
+
+    <string name="preference_static_only_title">"Chỉ dùng ảnh tĩnh"</string>
+    <string name="preference_static_only_summary">"Áp hình nền tĩnh tiêu chuẩn, không gắn dịch vụ hình nền động (xóa nhãn Live trong Hình nền và phong cách)."</string>
+    <string name="static_only_confirm_title">"Bật chế độ Chỉ dùng ảnh tĩnh?"</string>
+    <string name="static_only_confirm_message">"Ưu điểm:\n• Xóa nhãn \"Live\" và hiển thị đúng ảnh xem trước Màn hình chính trong Hình nền và phong cách của One UI.\n• Hoạt động tốt với Hẹn giờ, Bình minh / Hoàng hôn, Modes &amp; Routines hoặc phím tắt tay.\n\nHạn chế:\n• Trên Android 13–16, khi không gắn dịch vụ hình nền động, app không còn tự bắt tức thì sự kiện đổi Chế độ tối hệ thống hay Tiết kiệm pin khi đã đóng."</string>
+    <string name="static_only_confirm_enable">"Bật ngay"</string>
+    <string name="static_only_enabled_toast">"Đã bật Chỉ dùng ảnh tĩnh và áp lại hình nền tĩnh."</string>
+    <string name="static_only_disabled_title">"Đã tắt Chỉ dùng ảnh tĩnh"</string>
+    <string name="static_only_disabled_message">"Để khôi phục tự động đổi tức thì theo Giao diện thiết bị, hãy gắn lại dịch vụ hình nền DualWallpaper."</string>
+    <string name="static_only_live_disabled_toast">"Hãy tắt mục \"Chỉ dùng ảnh tĩnh\" trước khi gắn dịch vụ hình nền."</string>
+
+    <string name="preference_oneui_double_dimming_title">"Mẹo: Tránh làm tối kép trên One UI"</string>
+    <string name="preference_oneui_double_dimming_summary">"Nếu ảnh nền Tối bị tối hơn dự kiến, hãy vào Cài đặt → Hình nền và phong cách và tắt \"Làm tối hình nền khi bật Chế độ tối\"."</string>
+
+    <string name="diagnostics_source_sun">"Bình minh / Hoàng hôn"</string>
+    <string name="diagnostics_source_power_save">"Tiết kiệm pin"</string>
 </resources>

@@ -11,6 +11,7 @@ import android.util.Log;
 import java.util.Calendar;
 
 import de.dlyt.yanndroid.dualwallpaper.Preferences;
+import de.dlyt.yanndroid.dualwallpaper.utils.SunCalculator;
 import de.dlyt.yanndroid.dualwallpaper.utils.WallpaperUtil;
 
 public class TimeTrigger extends BroadcastReceiver {
@@ -38,13 +39,19 @@ public class TimeTrigger extends BroadcastReceiver {
             return;
         }
 
-        // Reaching a new scheduled boundary clears any earlier manual override and schedules next alarm.
+        // Reaching a new scheduled or Sunrise/Sunset boundary clears any earlier manual override
+        // and recalculates + reschedules the next transition alarm.
         preferences.clearManualModeOverride(ThemeTrigger.isNowDark(appContext));
         scheduleAlarms(appContext);
 
         boolean targetDark = ACTION_SET_NIGHT.equals(action);
+        // Honor Battery Saver Dark override when active even on a Sunrise / Day boundary.
+        boolean effectiveDark = preferences.isPowerSaveDarkMode() && !preferences.isAutomationPaused()
+                ? preferences.getEffectiveNightMode(appContext)
+                : targetDark;
+        String source = preferences.isSunMode() ? "sun" : "time";
         PendingResult pendingResult = goAsync();
-        new WallpaperUtil(appContext).applyWallpapersAsync(targetDark, false, "time", false, () -> {
+        new WallpaperUtil(appContext).applyWallpapersAsync(effectiveDark, false, source, false, () -> {
             try {
                 pendingResult.finish();
             } catch (IllegalStateException ignored) {
@@ -56,12 +63,14 @@ public class TimeTrigger extends BroadcastReceiver {
         Context appContext = context.getApplicationContext();
         scheduleAlarms(appContext);
         Preferences preferences = new Preferences(appContext);
-        new WallpaperUtil(appContext).applyWallpapersAsync(isNowDark(preferences), false, "time", false, null);
+        String source = preferences.isSunMode() ? "sun" : "time";
+        new WallpaperUtil(appContext).applyWallpapersAsync(
+                preferences.getEffectiveNightMode(appContext), false, source, false, null);
     }
 
     /**
-     * Schedules both next Night and next Day transition alarms without redundantly re-applying
-     * wallpapers that are already active.
+     * Schedules both next Night (fixed start / Sunset) and next Day (fixed end / Sunrise)
+     * transition alarms without redundantly re-applying wallpapers that are already active.
      */
     public static void scheduleAlarms(Context context) {
         Context appContext = context.getApplicationContext();
@@ -70,8 +79,20 @@ public class TimeTrigger extends BroadcastReceiver {
 
         Preferences preferences = new Preferences(appContext);
         long now = System.currentTimeMillis();
-        long nextNight = getNextTimeMillis(now, preferences.getScheduleStart());
-        long nextDay = getNextTimeMillis(now, preferences.getScheduleEnd());
+        long nextNight;
+        long nextDay;
+
+        if (preferences.isSunMode()) {
+            double lat = preferences.getSunLat();
+            double lon = preferences.getSunLon();
+            int riseOffset = preferences.getSunriseOffsetMin();
+            int setOffset = preferences.getSunsetOffsetMin();
+            nextNight = SunCalculator.computeNextSunEventMillis(now, true, lat, lon, riseOffset, setOffset, null);
+            nextDay = SunCalculator.computeNextSunEventMillis(now, false, lat, lon, riseOffset, setOffset, null);
+        } else {
+            nextNight = getNextTimeMillis(now, preferences.getScheduleStart());
+            nextDay = getNextTimeMillis(now, preferences.getScheduleEnd());
+        }
 
         scheduleSingleAlarm(alarmManager, nextNight, getTriggerIntent(appContext, true));
         scheduleSingleAlarm(alarmManager, nextDay, getTriggerIntent(appContext, false));
@@ -110,6 +131,10 @@ public class TimeTrigger extends BroadcastReceiver {
     public static boolean isNowDark(Preferences preferences) {
         Calendar calendar = Calendar.getInstance();
         int timeOfDay = calendar.get(Calendar.HOUR_OF_DAY) * 60 + calendar.get(Calendar.MINUTE);
+        if (preferences.isSunMode()) {
+            SunCalculator.SunTimes sun = preferences.getTodaySunTimes();
+            return isTimeInDarkRange(timeOfDay, sun.sunsetMinutes, sun.sunriseMinutes);
+        }
         return isTimeInDarkRange(timeOfDay, preferences.getScheduleStart(), preferences.getScheduleEnd());
     }
 

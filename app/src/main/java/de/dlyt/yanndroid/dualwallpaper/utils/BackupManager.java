@@ -89,6 +89,13 @@ public class BackupManager {
         public final boolean automationPaused;
         public final boolean includePrereleases;
         public final boolean foldableSeparateDisplays;
+        public final double sunLat;
+        public final double sunLon;
+        public final String sunLocationLabel;
+        public final int sunriseOffsetMin;
+        public final int sunsetOffsetMin;
+        public final boolean powerSaveDarkMode;
+        public final boolean staticOnlyMode;
 
         public BackupPayload(int schemaVersion, String appVersion, long exportedAtMs,
                              boolean includeWallpapers, int wallpaperCount,
@@ -97,13 +104,33 @@ public class BackupManager {
                              boolean applyHomeEnabled, boolean applyLockEnabled,
                              boolean waitForScreenOff, boolean automationPaused,
                              boolean includePrereleases, boolean foldableSeparateDisplays) {
+            this(schemaVersion, appVersion, exportedAtMs,
+                    includeWallpapers, wallpaperCount,
+                    serviceEnabled, serviceMode,
+                    scheduleStart, scheduleEnd,
+                    applyHomeEnabled, applyLockEnabled,
+                    waitForScreenOff, automationPaused,
+                    includePrereleases, foldableSeparateDisplays,
+                    Double.NaN, Double.NaN, "", 0, 0, false, false);
+        }
+
+        public BackupPayload(int schemaVersion, String appVersion, long exportedAtMs,
+                             boolean includeWallpapers, int wallpaperCount,
+                             boolean serviceEnabled, String serviceMode,
+                             int scheduleStart, int scheduleEnd,
+                             boolean applyHomeEnabled, boolean applyLockEnabled,
+                             boolean waitForScreenOff, boolean automationPaused,
+                             boolean includePrereleases, boolean foldableSeparateDisplays,
+                             double sunLat, double sunLon, @Nullable String sunLocationLabel,
+                             int sunriseOffsetMin, int sunsetOffsetMin,
+                             boolean powerSaveDarkMode, boolean staticOnlyMode) {
             this.schemaVersion = schemaVersion;
             this.appVersion = appVersion != null ? appVersion : "";
             this.exportedAtMs = exportedAtMs;
             this.includeWallpapers = includeWallpapers;
             this.wallpaperCount = Math.max(0, wallpaperCount);
             this.serviceEnabled = serviceEnabled;
-            this.serviceMode = Preferences.MODE_TIME.equals(serviceMode) ? Preferences.MODE_TIME : Preferences.MODE_THEME;
+            this.serviceMode = Preferences.sanitizeServiceMode(serviceMode);
             this.scheduleStart = Math.max(0, Math.min(1439, scheduleStart));
             this.scheduleEnd = Math.max(0, Math.min(1439, scheduleEnd));
             this.applyHomeEnabled = applyHomeEnabled;
@@ -112,6 +139,14 @@ public class BackupManager {
             this.automationPaused = automationPaused;
             this.includePrereleases = includePrereleases;
             this.foldableSeparateDisplays = foldableSeparateDisplays;
+            boolean validSun = SunCalculator.isValidCoordinates(sunLat, sunLon);
+            this.sunLat = validSun ? sunLat : Double.NaN;
+            this.sunLon = validSun ? sunLon : Double.NaN;
+            this.sunLocationLabel = (validSun && sunLocationLabel != null) ? sunLocationLabel.trim() : "";
+            this.sunriseOffsetMin = SunCalculator.clampOffsetMinutes(sunriseOffsetMin);
+            this.sunsetOffsetMin = SunCalculator.clampOffsetMinutes(sunsetOffsetMin);
+            this.powerSaveDarkMode = powerSaveDarkMode;
+            this.staticOnlyMode = staticOnlyMode;
         }
     }
 
@@ -216,6 +251,15 @@ public class BackupManager {
         prefs.put(Preferences.KEY_AUTOMATION_PAUSED, payload.automationPaused);
         prefs.put("update_include_prereleases", payload.includePrereleases);
         prefs.put(Preferences.KEY_FOLDABLE_SEPARATE_DISPLAYS, payload.foldableSeparateDisplays);
+        if (SunCalculator.isValidCoordinates(payload.sunLat, payload.sunLon)) {
+            prefs.put(Preferences.KEY_SUN_LAT, payload.sunLat);
+            prefs.put(Preferences.KEY_SUN_LON, payload.sunLon);
+            prefs.put(Preferences.KEY_SUN_LOCATION_LABEL, payload.sunLocationLabel);
+        }
+        prefs.put(Preferences.KEY_SUNRISE_OFFSET_MIN, payload.sunriseOffsetMin);
+        prefs.put(Preferences.KEY_SUNSET_OFFSET_MIN, payload.sunsetOffsetMin);
+        prefs.put(Preferences.KEY_POWER_SAVE_DARK_MODE, payload.powerSaveDarkMode);
+        prefs.put(Preferences.KEY_STATIC_ONLY_MODE, payload.staticOnlyMode);
         root.put("preferences", prefs);
 
         return root.toString(2);
@@ -241,6 +285,12 @@ public class BackupManager {
 
             boolean serviceEnabled = prefs.optBoolean(Preferences.KEY_SERVICE_ENABLED, false);
             boolean automationPaused = prefs.optBoolean(Preferences.KEY_AUTOMATION_PAUSED, !serviceEnabled);
+            double sunLat = prefs.has(Preferences.KEY_SUN_LAT) && !prefs.isNull(Preferences.KEY_SUN_LAT)
+                    ? prefs.optDouble(Preferences.KEY_SUN_LAT, Double.NaN)
+                    : Double.NaN;
+            double sunLon = prefs.has(Preferences.KEY_SUN_LON) && !prefs.isNull(Preferences.KEY_SUN_LON)
+                    ? prefs.optDouble(Preferences.KEY_SUN_LON, Double.NaN)
+                    : Double.NaN;
 
             return new BackupPayload(
                     schemaVersion,
@@ -257,7 +307,14 @@ public class BackupManager {
                     prefs.optBoolean(Preferences.KEY_WAIT_FOR_SCREEN_OFF, false),
                     automationPaused,
                     prefs.optBoolean("update_include_prereleases", true),
-                    prefs.optBoolean(Preferences.KEY_FOLDABLE_SEPARATE_DISPLAYS, false)
+                    prefs.optBoolean(Preferences.KEY_FOLDABLE_SEPARATE_DISPLAYS, false),
+                    sunLat,
+                    sunLon,
+                    prefs.optString(Preferences.KEY_SUN_LOCATION_LABEL, ""),
+                    prefs.optInt(Preferences.KEY_SUNRISE_OFFSET_MIN, 0),
+                    prefs.optInt(Preferences.KEY_SUNSET_OFFSET_MIN, 0),
+                    prefs.optBoolean(Preferences.KEY_POWER_SAVE_DARK_MODE, false),
+                    prefs.optBoolean(Preferences.KEY_STATIC_ONLY_MODE, false)
             );
         } catch (JSONException e) {
             throw new IOException("Malformed backup manifest JSON", e);
@@ -288,7 +345,10 @@ public class BackupManager {
                 payload.scheduleStart, payload.scheduleEnd,
                 payload.applyHomeEnabled, payload.applyLockEnabled,
                 payload.waitForScreenOff, payload.automationPaused,
-                payload.includePrereleases, payload.foldableSeparateDisplays);
+                payload.includePrereleases, payload.foldableSeparateDisplays,
+                payload.sunLat, payload.sunLon, payload.sunLocationLabel,
+                payload.sunriseOffsetMin, payload.sunsetOffsetMin,
+                payload.powerSaveDarkMode, payload.staticOnlyMode);
 
         String manifestJson;
         try {
@@ -496,7 +556,14 @@ public class BackupManager {
                         prefs.isWaitForScreenOff(),
                         prefs.isAutomationPaused(),
                         prefs.isIncludePrereleases(),
-                        prefs.isFoldableSeparateDisplays()
+                        prefs.isFoldableSeparateDisplays(),
+                        prefs.getSunLat(),
+                        prefs.getSunLon(),
+                        prefs.getSunLocationLabel(),
+                        prefs.getSunriseOffsetMin(),
+                        prefs.getSunsetOffsetMin(),
+                        prefs.isPowerSaveDarkMode(),
+                        prefs.isStaticOnlyMode()
                 );
 
                 OutputStream os = appContext.getContentResolver().openOutputStream(destinationUri);
@@ -562,9 +629,13 @@ public class BackupManager {
         Preferences prefs = new Preferences(appContext);
         prefs.setServiceMode(p.serviceMode);
         prefs.setScheduleTime(p.scheduleStart, p.scheduleEnd);
+        prefs.setSunLocation(p.sunLat, p.sunLon, p.sunLocationLabel);
+        prefs.setSunOffsets(p.sunriseOffsetMin, p.sunsetOffsetMin);
         prefs.setApplyHomeEnabled(p.applyHomeEnabled);
         prefs.setApplyLockEnabled(p.applyLockEnabled);
         prefs.setWaitForScreenOff(p.waitForScreenOff);
+        prefs.setPowerSaveDarkMode(p.powerSaveDarkMode);
+        prefs.setStaticOnlyMode(p.staticOnlyMode);
         prefs.setIncludePrereleases(p.includePrereleases);
         prefs.setFoldableSeparateDisplays(p.foldableSeparateDisplays);
         prefs.setEnabled(p.serviceEnabled);

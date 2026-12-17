@@ -15,6 +15,7 @@ import android.graphics.Rect;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.service.wallpaper.WallpaperService;
 import android.util.Log;
 import android.view.Surface;
@@ -44,7 +45,7 @@ import de.dlyt.yanndroid.dualwallpaper.utils.WallpaperUtil.WallpaperType;
  *   eliminating the Samsung One UI Active Apps / Android 13+ Task Manager entry).
  * - Strictly event-driven drawing: 0 FPS and 0 CPU when idle. Draws a single sharp CENTER_CROP
  *   frame on surface creation, resize, redraw requests, visibility changes, preview, theme shifts,
- *   and explicit user updates.
+ *   power-save shifts, and explicit user updates.
  * - Immediately updates WallpaperColors and notifies the system so Samsung One UI Color Palette
  *   (Material You) extracts colors from the active Home wallpaper rather than any app icon.
  * - Preserves independent Home & Lock profiles: renders HOME_LIGHT / HOME_DARK directly on the
@@ -75,6 +76,7 @@ public class DualWallpaperService extends WallpaperService {
     private WallpaperUtil mWallpaperUtil;
     private boolean mLastAppliedDark;
     private boolean mPendingDark;
+    private boolean mLastPowerSaveActive;
 
     private final BroadcastReceiver mInternalRefreshReceiver = new BroadcastReceiver() {
         @Override
@@ -87,6 +89,32 @@ public class DualWallpaperService extends WallpaperService {
         }
     };
     private boolean mReceiverRegistered = false;
+
+    private final BroadcastReceiver mPowerSaveReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (intent == null || !PowerManager.ACTION_POWER_SAVE_MODE_CHANGED.equals(intent.getAction())) {
+                return;
+            }
+            boolean isPowerSave = DeviceUtil.isPowerSaveMode(DualWallpaperService.this);
+            if (isPowerSave == mLastPowerSaveActive) {
+                return;
+            }
+            mLastPowerSaveActive = isPowerSave;
+            if (mPreferences == null || !mPreferences.isEnabled()
+                    || mPreferences.isAutomationPaused()
+                    || !mPreferences.isPowerSaveDarkMode()) {
+                return;
+            }
+            // Genuine Battery Saver toggle clears any stale manual override and routes through auto path.
+            mPreferences.clearManualModeOverride(ThemeTrigger.isNowDark(DualWallpaperService.this));
+            if (mWallpaperUtil != null) {
+                boolean effectiveDark = mPreferences.getEffectiveNightMode(DualWallpaperService.this);
+                mWallpaperUtil.applyWallpapersAsync(effectiveDark, false, "power_save", false, null);
+            }
+        }
+    };
+    private boolean mPowerSaveReceiverRegistered = false;
 
     private final Runnable mApplyThemeChangeRunnable = () -> {
         if (mPendingDark == mLastAppliedDark) {
@@ -147,17 +175,34 @@ public class DualWallpaperService extends WallpaperService {
         mPreferences.onSystemNightModeObserved(currentSystemNight);
         mLastAppliedDark = currentSystemNight;
         mPendingDark = currentSystemNight;
+        mLastPowerSaveActive = DeviceUtil.isPowerSaveMode(this);
 
-        IntentFilter filter = new IntentFilter(ACTION_INTERNAL_REFRESH);
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                registerReceiver(mInternalRefreshReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
-            } else {
-                registerReceiver(mInternalRefreshReceiver, filter);
+        if (!mReceiverRegistered) {
+            IntentFilter filter = new IntentFilter(ACTION_INTERNAL_REFRESH);
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    registerReceiver(mInternalRefreshReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+                } else {
+                    registerReceiver(mInternalRefreshReceiver, filter);
+                }
+                mReceiverRegistered = true;
+            } catch (RuntimeException e) {
+                Log.w(TAG, "Unable to register internal refresh receiver", e);
             }
-            mReceiverRegistered = true;
-        } catch (RuntimeException e) {
-            Log.w(TAG, "Unable to register internal refresh receiver", e);
+        }
+
+        if (!mPowerSaveReceiverRegistered) {
+            IntentFilter powerFilter = new IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    registerReceiver(mPowerSaveReceiver, powerFilter, Context.RECEIVER_NOT_EXPORTED);
+                } else {
+                    registerReceiver(mPowerSaveReceiver, powerFilter);
+                }
+                mPowerSaveReceiverRegistered = true;
+            } catch (RuntimeException e) {
+                Log.w(TAG, "Unable to register power save mode receiver", e);
+            }
         }
 
         // Recover any pending screen-off transition across service restarts, or sync Lock Screen if none pending.
@@ -178,6 +223,13 @@ public class DualWallpaperService extends WallpaperService {
             } catch (IllegalArgumentException ignored) {
             }
             mReceiverRegistered = false;
+        }
+        if (mPowerSaveReceiverRegistered) {
+            try {
+                unregisterReceiver(mPowerSaveReceiver);
+            } catch (IllegalArgumentException ignored) {
+            }
+            mPowerSaveReceiverRegistered = false;
         }
         ACTIVE_ENGINES.clear();
         sRunningInstance.clear();

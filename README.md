@@ -8,22 +8,23 @@ A lightweight, modernized continuation of [Yanndroid/DualWallpaper](https://gith
 
 ## Highlights (`v0.3.0`)
 
-- **Android 13–16 & Samsung One UI 7–8+ Ready:** Compiled and targeted against SDK 35 with full edge-to-edge inset handling, safe `RECEIVER_NOT_EXPORTED` registration, and Play Protect–clean minimal permissions (`INTERNET`, `SET_WALLPAPER`, `RECEIVE_BOOT_COMPLETED`, `SCHEDULE_EXACT_ALARM`).
-- **Zero Persistent Foreground Service:** Uses a strictly event-driven, 0-FPS system-bound `WallpaperService` (`DualWallpaperService`) for Device Theme switching so DualWallpaper does not sit in Samsung's *Active Apps* task manager, while updating **Material You / Color Palette** (`WallpaperColors`) directly from your active wallpaper.
+- **Android 13–16 & Samsung One UI 7–8+ Ready:** Compiled and targeted against SDK 35 with full edge-to-edge inset handling, themed **Monochrome Adaptive Icon** (square & round), safe `RECEIVER_NOT_EXPORTED` registration, and Play Protect–clean minimal permissions (`INTERNET`, `SET_WALLPAPER`, `RECEIVE_BOOT_COMPLETED`, `SCHEDULE_EXACT_ALARM` — zero storage, location, or package-install permissions).
+- **Zero Persistent Foreground Service & Optional Static-Only Mode:** Uses a strictly event-driven, 0-FPS system-bound `WallpaperService` (`DualWallpaperService`) for instant Device Theme & Battery Saver switching without appearing in Samsung's *Active Apps* task manager (with live **Material You / Color Palette** extraction). Includes an optional **Static Wallpapers Only** mode for users who prefer standard static Home wallpapers without the `Live` badge in *Wallpaper & Style*.
 - **4 Independent Wallpaper Profiles:** Separate **Light Home**, **Dark Home**, **Light Lock**, and **Dark Lock** profiles supporting Images (JPG, PNG, WebP, HEIC, AVIF with automatic EXIF orientation), Solid Colors, and Gradients, plus independent **Apply to Home** and **Apply to Lock** switches.
-- **Built-in Crop & Pre-Render Effects Editor:**
-  - Scale modes: **Fill** (pinch/pan), **Fit** (Blur / Black / White background), and **Stretch**.
-  - **Lock Clock** & **Home Icon Grid** alignment overlays.
-  - **Single-photo Light → Dark / Lock workflow:** Quick *Copy from Light/Dark/Home* plus real-time **Dimming**, pure-Java **StackBlur** (no RenderScript), **Contrast**, **Vignette**, and **Grayscale** — pre-rendered once on a background thread at save time so switching costs zero CPU.
-- **Smooth & Non-Intrusive Triggers:**
-  - **Device Theme** (with Material You loop protection & debounce) or **Scheduled Time** (with Android 12+ Exact Alarm handling and reboot/timezone recovery).
+- **Built-in Crop, 1-Tap Effect Presets & Dark-from-Light Generator:**
+  - Scale modes: **Fill** (pinch/pan), **Fit** (Blur / Black / White background), and **Stretch**, plus **Lock Clock** & **Home Icon Grid** alignment overlays.
+  - **1-Tap Effect Presets** (**Original**, **Gentle Dim 30%**, **Deep Night 55%**, **Lock Blur**) alongside live **Dimming**, pure-Java **StackBlur** (no RenderScript), **Contrast**, **Vignette**, and **Grayscale** — pre-rendered once on a background thread at save time.
+  - **1-Tap "Create Dark set from Light set":** Batch-generate dimmed/blurred Dark wallpapers for Home, Lock, or Both directly from your Light set.
+- **Flexible, Zero-GPS Triggers:**
+  - **Device Theme** (with Material You loop protection & debounce), **Fixed Schedule**, or offline **Sunrise / Sunset** (pure astronomical NOAA math with 14 quick-select cities, manual Lat/Lon, ±60 min offsets, DST handling, and polar safety — zero GPS/network).
+  - **Battery Saver Dark Mode:** Automatically switches to Dark wallpapers while Android Power Saving is active.
   - **Wait for Screen Off:** Defers automatic wallpaper transitions until `ACTION_SCREEN_OFF` (+600 ms settle check) while keeping manual actions instant, preventing stutter during games or video playback.
   - **Quick Settings Tile:** One-tap On/Off control synced directly with the main switch bar.
 - **Samsung Modes & Routines Integration:** 4 static Android App Shortcuts (**Light / Dark**, **On / Off**, **Light Set**, **Dark Set**) with distinct icons available directly inside **Samsung Modes & Routines** and launcher long-press menus.
 - **Android Photo Picker & Share Sheet:** Zero storage permissions; share any image directly from Gallery or Browser into any of the 4 slots.
-- **Zero-Permission Backup & Restore (SAF):** Export/import settings and saved wallpapers as a `.zip` archive via Android's Storage Access Framework with strict Zip Slip protection and manifest validation.
+- **Zero-Permission Backup & Restore (SAF):** Export/import all preferences (including Sun schedule, Power Save, and Static-Only settings) and saved wallpapers as a `.zip` archive via Android's Storage Access Framework with strict Zip Slip protection and manifest validation.
 - **Foldable Optimization (Z Fold / Z Flip):** Smooth aspect-ratio re-framing when folding/unfolding and optional separate **Cover / Main** display crops (shown only on foldable hardware).
-- **Background Diagnostics & GitHub Releases Updater:** Inspect battery optimization status, exact alarm permission, and last apply history; receive lightweight GitHub Releases update notifications (with optional pre-releases) handed off cleanly to your browser.
+- **Background Diagnostics, One UI Dimming Tip & GitHub Releases Updater:** Inspect battery optimization status, exact alarm permission, and last apply history; One UI double-dimming tip; lightweight GitHub Releases update notifications (with optional pre-releases) handed off cleanly to your browser.
 
 ---
 

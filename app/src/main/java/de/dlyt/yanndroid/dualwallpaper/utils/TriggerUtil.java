@@ -101,7 +101,8 @@ public class TriggerUtil {
             TimeTrigger.scheduleAlarms(appContext);
             if (!preferences.isPendingApply()) {
                 boolean desiredDark = preferences.getEffectiveNightMode(appContext);
-                new WallpaperUtil(appContext).applyWallpapersAsync(desiredDark, false, "time", false, null);
+                String source = preferences.isSunMode() ? "sun" : "time";
+                new WallpaperUtil(appContext).applyWallpapersAsync(desiredDark, false, source, false, null);
             }
         }
         DualWallpaperTileService.requestUpdate(appContext);

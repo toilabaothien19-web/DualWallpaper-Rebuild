@@ -35,6 +35,18 @@
         app:title="@string/preference_set_schedule" />
 
     <Preference
+        android:key="sun_location"
+        android:summary="@string/sun_location_not_set"
+        android:title="@string/preference_sun_location_title"
+        app:isPreferenceVisible="false" />
+
+    <Preference
+        android:key="sun_offsets"
+        android:summary="@string/preference_sun_offsets_default"
+        android:title="@string/preference_sun_offsets_title"
+        app:isPreferenceVisible="false" />
+
+    <Preference
         android:key="exact_alarm_status"
         android:summary="@string/preference_exact_alarm_summary"
         android:title="@string/preference_exact_alarm_title"
@@ -62,12 +74,36 @@
 
     <SwitchPreferenceCompat
         android:defaultValue="false"
+        android:key="power_save_dark_mode"
+        android:summary="@string/preference_power_save_dark_summary"
+        android:title="@string/preference_power_save_dark_title" />
+
+    <SwitchPreferenceCompat
+        android:defaultValue="false"
+        android:key="static_only_mode"
+        android:summary="@string/preference_static_only_summary"
+        android:title="@string/preference_static_only_title" />
+
+    <SwitchPreferenceCompat
+        android:defaultValue="false"
         android:key="foldable_separate_displays"
         android:summary="@string/preference_foldable_separate_summary"
         android:title="@string/preference_foldable_separate_title"
         app:isPreferenceVisible="false" />
 
+    <Preference
+        android:key="oneui_double_dimming_tip"
+        android:selectable="false"
+        android:summary="@string/preference_oneui_double_dimming_summary"
+        android:title="@string/preference_oneui_double_dimming_title"
+        app:isPreferenceVisible="false" />
+
     <PreferenceCategory android:title="@string/preference_category_tools" />
+
+    <Preference
+        android:key="create_dark_from_light"
+        android:summary="@string/preference_create_dark_from_light_summary"
+        android:title="@string/preference_create_dark_from_light_title" />
 
     <Preference
         android:key="diagnostics"

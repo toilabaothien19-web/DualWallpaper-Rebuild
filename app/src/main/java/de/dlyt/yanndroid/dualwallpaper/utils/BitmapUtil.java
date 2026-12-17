@@ -504,6 +504,60 @@ public class BitmapUtil {
         }
     }
 
+    /**
+     * Built-in 1-tap pre-render effect presets shared between CropWallpaperActivity and
+     * the 1-tap "Create Dark set from Light set" generator.
+     */
+    public enum EffectPreset {
+        ORIGINAL(0, 0, ImageEffects.DEFAULT_CONTRAST, 0, false),
+        GENTLE_DIM(30, 0, ImageEffects.DEFAULT_CONTRAST, 0, false),
+        DEEP_NIGHT(55, 0, 112, 20, false),
+        LOCK_BLUR(15, 12, ImageEffects.DEFAULT_CONTRAST, 0, false);
+
+        public final int dimmingPercent;
+        public final int blurRadius;
+        public final int contrastPercent;
+        public final int vignettePercent;
+        public final boolean grayscale;
+
+        EffectPreset(int dimmingPercent, int blurRadius, int contrastPercent,
+                     int vignettePercent, boolean grayscale) {
+            this.dimmingPercent = dimmingPercent;
+            this.blurRadius = blurRadius;
+            this.contrastPercent = contrastPercent;
+            this.vignettePercent = vignettePercent;
+            this.grayscale = grayscale;
+        }
+
+        public ImageEffects toImageEffects() {
+            return toImageEffects(ScaleMode.FILL, FitBackground.BLUR);
+        }
+
+        public ImageEffects toImageEffects(ScaleMode scaleMode, FitBackground fitBackground) {
+            return new ImageEffects(scaleMode, fitBackground,
+                    dimmingPercent, blurRadius, contrastPercent, vignettePercent, grayscale);
+        }
+
+        public boolean matches(ImageEffects fx) {
+            if (fx == null) return false;
+            return fx.dimmingPercent == dimmingPercent
+                    && fx.blurRadius == blurRadius
+                    && fx.contrastPercent == contrastPercent
+                    && fx.vignettePercent == vignettePercent
+                    && fx.grayscale == grayscale;
+        }
+
+        public static EffectPreset match(ImageEffects fx) {
+            if (fx == null) return null;
+            for (EffectPreset preset : values()) {
+                if (preset.matches(fx)) {
+                    return preset;
+                }
+            }
+            return null;
+        }
+    }
+
     public static int clampInt(int value, int min, int max) {
         return Math.max(min, Math.min(max, value));
     }

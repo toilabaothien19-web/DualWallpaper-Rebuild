@@ -109,4 +109,36 @@ public class PreferencesOverrideTest {
         // Automatic trigger stays blocked while paused
         assertTrue(WallpaperUtil.shouldSkipBecausePaused(true, false));
     }
+
+    @Test
+    public void resolveEffectiveNightMode_powerSaveDarkModePrecedence() {
+        // Power Save ON + feature enabled + not paused -> forces Dark even when trigger is Light
+        assertTrue(Preferences.resolveEffectiveNightMode(
+                ManualModeOverride.NONE, false, true, true, false));
+
+        // Power Save OFF -> returns to Light trigger
+        assertFalse(Preferences.resolveEffectiveNightMode(
+                ManualModeOverride.NONE, false, true, false, false));
+
+        // Feature disabled while Power Save ON -> does not force Dark
+        assertFalse(Preferences.resolveEffectiveNightMode(
+                ManualModeOverride.NONE, false, false, true, false));
+
+        // Paused automation while Power Save ON -> does not force Dark
+        assertFalse(Preferences.resolveEffectiveNightMode(
+                ManualModeOverride.NONE, false, true, true, true));
+
+        // Explicit manual LIGHT shortcut override still wins over Power Save Dark Mode
+        assertFalse(Preferences.resolveEffectiveNightMode(
+                ManualModeOverride.LIGHT, false, true, true, false));
+    }
+
+    @Test
+    public void sanitizeServiceMode_preservesThemeTimeAndSunModes() {
+        assertEquals(Preferences.MODE_THEME, Preferences.sanitizeServiceMode("0"));
+        assertEquals(Preferences.MODE_TIME, Preferences.sanitizeServiceMode("1"));
+        assertEquals(Preferences.MODE_SUN, Preferences.sanitizeServiceMode("2"));
+        assertEquals(Preferences.MODE_THEME, Preferences.sanitizeServiceMode("99"));
+        assertEquals(Preferences.MODE_THEME, Preferences.sanitizeServiceMode(null));
+    }
 }

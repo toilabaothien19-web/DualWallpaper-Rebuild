@@ -76,6 +76,14 @@ public class WallpaperUtil {
         void onError(Exception e);
     }
 
+    public interface GenerateDarkCallback {
+        void onSuccess(int generatedCount);
+
+        void onNoLightSource();
+
+        void onError(Exception e);
+    }
+
     private final Context mContext;
     private final WallpaperManager mWallpaperManager;
 
@@ -107,11 +115,17 @@ public class WallpaperUtil {
 
     /**
      * Pure JVM-testable helper determining whether Home screen updates should be rendered through
-     * DualWallpaperService (only when DualWallpaperService is active AND Device Theme trigger is selected),
-     * versus applied statically via WallpaperManager.setStream(..., FLAG_SYSTEM).
+     * DualWallpaperService (only when DualWallpaperService is active, Device Theme trigger is selected,
+     * AND Static-Only mode is disabled), versus applied statically via WallpaperManager.setStream(..., FLAG_SYSTEM).
      */
     public static boolean shouldUseLiveServiceForHome(boolean liveWallpaperActive, boolean isThemeMode) {
-        return liveWallpaperActive && isThemeMode;
+        return shouldUseLiveServiceForHome(liveWallpaperActive, isThemeMode, false);
+    }
+
+    public static boolean shouldUseLiveServiceForHome(boolean liveWallpaperActive,
+                                                      boolean isThemeMode,
+                                                      boolean staticOnlyMode) {
+        return liveWallpaperActive && isThemeMode && !staticOnlyMode;
     }
 
     public static final String[] ALL_BACKUP_WALLPAPER_FILENAMES = new String[]{
@@ -156,7 +170,7 @@ public class WallpaperUtil {
 
     /**
      * Applies the appropriate Home and Lock wallpapers asynchronously on the serialized I/O thread,
-     * respecting independent Home/Lock switches, automation pause, and Wait-for-Screen-Off deferral.
+     * respecting independent Home/Lock switches, automation pause, Static-Only mode, and Wait-for-Screen-Off deferral.
      */
     public void applyWallpapersAsync(boolean darkMode, boolean force, String source,
                                      boolean forceManual, Runnable onComplete) {
@@ -185,7 +199,8 @@ public class WallpaperUtil {
 
                 boolean useLiveHome = shouldUseLiveServiceForHome(
                         ThemeTrigger.isWallpaperServiceActive(mContext),
-                        prefs.changeWithTheme());
+                        prefs.changeWithTheme(),
+                        prefs.isStaticOnlyMode());
                 boolean anyApplied = false;
                 String lastError = null;
 
@@ -544,6 +559,92 @@ public class WallpaperUtil {
         }
     }
 
+    /**
+     * One-tap batch generator creating pre-rendered Dark wallpaper(s) from the saved Light
+     * wallpaper(s) on the background executor with atomic temp-file swap.
+     */
+    public void generateDarkFromLightAsync(boolean includeHome, boolean includeLock,
+                                           ImageEffects effects, GenerateDarkCallback callback) {
+        final ImageEffects fx = effects != null ? effects : BitmapUtil.EffectPreset.GENTLE_DIM.toImageEffects();
+        WALLPAPER_EXECUTOR.execute(() -> {
+            try {
+                int generated = 0;
+                if (includeHome && generateSingleDarkSlot(WallpaperType.HOME_LIGHT, WallpaperType.HOME_DARK, fx)) {
+                    generated++;
+                }
+                if (includeLock && generateSingleDarkSlot(WallpaperType.LOCK_LIGHT, WallpaperType.LOCK_DARK, fx)) {
+                    generated++;
+                }
+
+                if (generated == 0) {
+                    if (callback != null) {
+                        MAIN_HANDLER.post(callback::onNoLightSource);
+                    }
+                    return;
+                }
+
+                // Immediately apply if Dark mode is currently active (manual path, bypasses wait_for_screen_off).
+                if (includeHome) {
+                    onFileChangedInternal(WallpaperType.HOME_DARK);
+                }
+                if (includeLock) {
+                    onFileChangedInternal(WallpaperType.LOCK_DARK);
+                }
+
+                final int count = generated;
+                if (callback != null) {
+                    MAIN_HANDLER.post(() -> callback.onSuccess(count));
+                }
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to generate Dark wallpapers from Light set", e);
+                if (callback != null) {
+                    MAIN_HANDLER.post(() -> callback.onError(e));
+                }
+            }
+        });
+    }
+
+    private boolean generateSingleDarkSlot(WallpaperType lightSource, WallpaperType darkTarget,
+                                           ImageEffects fx) throws IOException {
+        File sourceFile = getWallpaperFile(lightSource, false);
+        if (!sourceFile.exists() || !sourceFile.isFile() || sourceFile.length() <= 0) {
+            return false;
+        }
+        renderAndSwapFile(sourceFile, darkTarget, false, fx);
+
+        // Also transform the foldable Cover display variant if one exists for the Light source.
+        File coverSource = getWallpaperFile(lightSource, true);
+        if (coverSource.exists() && coverSource.isFile() && coverSource.length() > 0) {
+            renderAndSwapFile(coverSource, darkTarget, true, fx);
+        }
+        return true;
+    }
+
+    private void renderAndSwapFile(File sourceFile, WallpaperType targetType,
+                                   boolean coverDisplay, ImageEffects fx) throws IOException {
+        Preferences prefs = new Preferences(mContext);
+        DeviceUtil.DisplayProfile profile = coverDisplay
+                ? DeviceUtil.DisplayProfile.COVER
+                : (prefs.isFoldableSeparateDisplays() && DeviceUtil.isFoldableDevice(mContext)
+                        ? DeviceUtil.DisplayProfile.MAIN
+                        : DeviceUtil.DisplayProfile.DEFAULT);
+        Point targetSize = DeviceUtil.getTargetDisplaySize(mContext, profile);
+        Bitmap source = BitmapUtil.decodeSampledFilePreservingAspect(
+                sourceFile.getPath(), targetSize.x * 2, targetSize.y * 2);
+        if (source == null) {
+            throw new IOException("Unable to decode Light source wallpaper: " + sourceFile.getName());
+        }
+        Bitmap rendered = BitmapUtil.renderWallpaper(
+                source, null, targetSize.x, targetSize.y, fx, true);
+        try {
+            writeBitmapAtomically(rendered, targetType, false, coverDisplay);
+        } finally {
+            if (rendered != null && !rendered.isRecycled()) {
+                rendered.recycle();
+            }
+        }
+    }
+
     private void onFileChangedInternal(WallpaperType type) {
         Preferences preferences = new Preferences(mContext);
         preferences.clearAppliedState(type.home);
@@ -561,7 +662,8 @@ public class WallpaperUtil {
         if (type.light != isNowDark) {
             boolean useLiveHome = type.home && shouldUseLiveServiceForHome(
                     ThemeTrigger.isWallpaperServiceActive(mContext),
-                    preferences.changeWithTheme());
+                    preferences.changeWithTheme(),
+                    preferences.isStaticOnlyMode());
             if (useLiveHome && DualWallpaperService.requestRefresh(mContext)) {
                 preferences.setLastAppliedNightMode(isNowDark);
                 preferences.recordApplyEvent("wallpaper_edit", Preferences.STATUS_SUCCESS, isNowDark ? "dark" : "light");

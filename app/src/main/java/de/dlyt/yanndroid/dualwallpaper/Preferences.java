@@ -7,6 +7,8 @@ import androidx.preference.PreferenceManager;
 
 import de.dlyt.yanndroid.dualwallpaper.trigger.ThemeTrigger;
 import de.dlyt.yanndroid.dualwallpaper.trigger.TimeTrigger;
+import de.dlyt.yanndroid.dualwallpaper.utils.DeviceUtil;
+import de.dlyt.yanndroid.dualwallpaper.utils.SunCalculator;
 import de.dlyt.yanndroid.dualwallpaper.utils.WallpaperUtil.WallpaperType;
 
 public class Preferences {
@@ -15,14 +17,22 @@ public class Preferences {
     public static final String KEY_SERVICE_MODE = "service_mode";
     public static final String KEY_SCHEDULE_START = "schedule_start";
     public static final String KEY_SCHEDULE_END = "schedule_end";
+    public static final String KEY_SUN_LAT = "sun_lat";
+    public static final String KEY_SUN_LON = "sun_lon";
+    public static final String KEY_SUN_LOCATION_LABEL = "sun_location_label";
+    public static final String KEY_SUNRISE_OFFSET_MIN = "sunrise_offset_min";
+    public static final String KEY_SUNSET_OFFSET_MIN = "sunset_offset_min";
     public static final String KEY_APPLY_HOME_ENABLED = "apply_home_enabled";
     public static final String KEY_APPLY_LOCK_ENABLED = "apply_lock_enabled";
     public static final String KEY_WAIT_FOR_SCREEN_OFF = "wait_for_screen_off";
     public static final String KEY_AUTOMATION_PAUSED = "automation_paused";
     public static final String KEY_FOLDABLE_SEPARATE_DISPLAYS = "foldable_separate_displays";
+    public static final String KEY_POWER_SAVE_DARK_MODE = "power_save_dark_mode";
+    public static final String KEY_STATIC_ONLY_MODE = "static_only_mode";
 
     public static final String MODE_THEME = "0";
     public static final String MODE_TIME = "1";
+    public static final String MODE_SUN = "2";
 
     public static final String STATUS_SUCCESS = "success";
     public static final String STATUS_WAITING_SCREEN_OFF = "waiting_screen_off";
@@ -75,11 +85,29 @@ public class Preferences {
      * honors manual_mode_override when set to LIGHT or DARK; otherwise follows the trigger target.
      */
     public static boolean resolveEffectiveNightMode(ManualModeOverride override, boolean triggerNightMode) {
+        return resolveEffectiveNightMode(override, triggerNightMode, false, false, false);
+    }
+
+    /**
+     * Pure JVM-testable resolver computing the effective Light/Dark target with Battery Saver priority.
+     * Precedence:
+     * 1. Active manual_mode_override (LIGHT/DARK) set via App Shortcuts / Modes & Routines.
+     * 2. Power Save Dark Mode (when enabled, device is in Battery Saver, and automation is active).
+     * 3. Selected trigger (Device Theme, Fixed Schedule, or Sunrise/Sunset).
+     */
+    public static boolean resolveEffectiveNightMode(ManualModeOverride override,
+                                                    boolean triggerNightMode,
+                                                    boolean powerSaveDarkEnabled,
+                                                    boolean isPowerSaveActive,
+                                                    boolean automationPaused) {
         if (override == ManualModeOverride.DARK) {
             return true;
         }
         if (override == ManualModeOverride.LIGHT) {
             return false;
+        }
+        if (powerSaveDarkEnabled && isPowerSaveActive && !automationPaused) {
+            return true;
         }
         return triggerNightMode;
     }
@@ -116,6 +144,12 @@ public class Preferences {
         return wasDark != currentSystemNight;
     }
 
+    public static String sanitizeServiceMode(String mode) {
+        if (MODE_TIME.equals(mode)) return MODE_TIME;
+        if (MODE_SUN.equals(mode)) return MODE_SUN;
+        return MODE_THEME;
+    }
+
     public boolean isEnabled() {
         return mSharedPreferences.getBoolean(KEY_SERVICE_ENABLED, false);
     }
@@ -128,17 +162,27 @@ public class Preferences {
     }
 
     public String getServiceMode() {
-        String mode = mSharedPreferences.getString(KEY_SERVICE_MODE, MODE_THEME);
-        return MODE_TIME.equals(mode) ? MODE_TIME : MODE_THEME;
+        return sanitizeServiceMode(mSharedPreferences.getString(KEY_SERVICE_MODE, MODE_THEME));
     }
 
     public void setServiceMode(String mode) {
-        String safe = MODE_TIME.equals(mode) ? MODE_TIME : MODE_THEME;
-        mSharedPreferences.edit().putString(KEY_SERVICE_MODE, safe).apply();
+        mSharedPreferences.edit().putString(KEY_SERVICE_MODE, sanitizeServiceMode(mode)).apply();
     }
 
     public boolean changeWithTheme() {
         return MODE_THEME.equals(getServiceMode());
+    }
+
+    public boolean isTimeMode() {
+        return MODE_TIME.equals(getServiceMode());
+    }
+
+    public boolean isSunMode() {
+        return MODE_SUN.equals(getServiceMode());
+    }
+
+    public boolean isScheduledMode() {
+        return !changeWithTheme();
     }
 
     public int getScheduleStart() {
@@ -154,6 +198,68 @@ public class Preferences {
                 .putInt(KEY_SCHEDULE_START, startTime)
                 .putInt(KEY_SCHEDULE_END, endTime)
                 .apply();
+    }
+
+    public boolean hasSunLocation() {
+        return SunCalculator.isValidCoordinates(getSunLat(), getSunLon());
+    }
+
+    public double getSunLat() {
+        if (!mSharedPreferences.contains(KEY_SUN_LAT)) {
+            return Double.NaN;
+        }
+        return mSharedPreferences.getFloat(KEY_SUN_LAT, Float.NaN);
+    }
+
+    public double getSunLon() {
+        if (!mSharedPreferences.contains(KEY_SUN_LON)) {
+            return Double.NaN;
+        }
+        return mSharedPreferences.getFloat(KEY_SUN_LON, Float.NaN);
+    }
+
+    public String getSunLocationLabel() {
+        return mSharedPreferences.getString(KEY_SUN_LOCATION_LABEL, "");
+    }
+
+    public void setSunLocation(double lat, double lon, String label) {
+        SharedPreferences.Editor editor = mSharedPreferences.edit();
+        if (SunCalculator.isValidCoordinates(lat, lon)) {
+            editor.putFloat(KEY_SUN_LAT, (float) lat)
+                    .putFloat(KEY_SUN_LON, (float) lon)
+                    .putString(KEY_SUN_LOCATION_LABEL, label != null ? label.trim() : "");
+        } else {
+            editor.remove(KEY_SUN_LAT)
+                    .remove(KEY_SUN_LON)
+                    .remove(KEY_SUN_LOCATION_LABEL);
+        }
+        editor.apply();
+    }
+
+    public int getSunriseOffsetMin() {
+        return SunCalculator.clampOffsetMinutes(mSharedPreferences.getInt(KEY_SUNRISE_OFFSET_MIN, 0));
+    }
+
+    public int getSunsetOffsetMin() {
+        return SunCalculator.clampOffsetMinutes(mSharedPreferences.getInt(KEY_SUNSET_OFFSET_MIN, 0));
+    }
+
+    public void setSunOffsets(int sunriseOffsetMin, int sunsetOffsetMin) {
+        mSharedPreferences.edit()
+                .putInt(KEY_SUNRISE_OFFSET_MIN, SunCalculator.clampOffsetMinutes(sunriseOffsetMin))
+                .putInt(KEY_SUNSET_OFFSET_MIN, SunCalculator.clampOffsetMinutes(sunsetOffsetMin))
+                .apply();
+    }
+
+    public SunCalculator.SunTimes getTodaySunTimes() {
+        return SunCalculator.calculate(
+                System.currentTimeMillis(),
+                getSunLat(),
+                getSunLon(),
+                getSunriseOffsetMin(),
+                getSunsetOffsetMin(),
+                null
+        );
     }
 
     public boolean isApplyHomeEnabled() {
@@ -178,6 +284,22 @@ public class Preferences {
 
     public void setWaitForScreenOff(boolean enabled) {
         mSharedPreferences.edit().putBoolean(KEY_WAIT_FOR_SCREEN_OFF, enabled).apply();
+    }
+
+    public boolean isPowerSaveDarkMode() {
+        return mSharedPreferences.getBoolean(KEY_POWER_SAVE_DARK_MODE, false);
+    }
+
+    public void setPowerSaveDarkMode(boolean enabled) {
+        mSharedPreferences.edit().putBoolean(KEY_POWER_SAVE_DARK_MODE, enabled).apply();
+    }
+
+    public boolean isStaticOnlyMode() {
+        return mSharedPreferences.getBoolean(KEY_STATIC_ONLY_MODE, false);
+    }
+
+    public void setStaticOnlyMode(boolean enabled) {
+        mSharedPreferences.edit().putBoolean(KEY_STATIC_ONLY_MODE, enabled).apply();
     }
 
     public boolean isAutomationPaused() {
@@ -418,7 +540,13 @@ public class Preferences {
         boolean triggerDark = changeWithTheme()
                 ? ThemeTrigger.isNowDark(context.getResources().getConfiguration())
                 : TimeTrigger.isNowDark(this);
-        return resolveEffectiveNightMode(getManualModeOverride(), triggerDark);
+        return resolveEffectiveNightMode(
+                getManualModeOverride(),
+                triggerDark,
+                isPowerSaveDarkMode(),
+                DeviceUtil.isPowerSaveMode(context),
+                isAutomationPaused()
+        );
     }
 
     /**
