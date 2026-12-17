@@ -81,14 +81,11 @@
     <string name="preference_apply_lock_summary">"Update the Lock screen wallpaper when switching themes or schedules."</string>
     <string name="preference_wait_screen_off_title">"Wait for screen off"</string>
     <string name="preference_wait_screen_off_summary">"Delay wallpaper changes until the screen turns off to avoid stutter during games or videos."</string>
-    <string name="preference_pause_automation_title">"Pause automatic switching"</string>
-    <string name="preference_pause_automation_summary">"Temporarily pause automatic wallpaper changes without disabling your setup."</string>
     <string name="preference_diagnostics_title">"Background diagnostics"</string>
     <string name="preference_diagnostics_summary">"Check battery settings, exact alarm permission, and last wallpaper update."</string>
 
     <string name="qs_tile_label">"DualWallpaper"</string>
     <string name="qs_tile_active">"Active"</string>
-    <string name="qs_tile_paused">"Paused"</string>
     <string name="qs_tile_disabled">"Off"</string>
 
     <string name="crop_scale_fill">"Fill"</string>
@@ -134,5 +131,6 @@
     <string name="diagnostics_apply_triggered">"Applying wallpaper…"</string>
     <string name="diagnostics_open_battery">"Battery settings"</string>
     <string name="diagnostics_open_alarm">"Alarm permission"</string>
+    <string name="diagnostics_close">"Close"</string>
 
 </resources>

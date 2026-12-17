@@ -56,4 +56,12 @@ public class WallpaperUtilTest {
         assertEquals(WallpaperType.LOCK_DARK, WallpaperType.LOCK_LIGHT.oppositeTheme());
         assertEquals(WallpaperType.LOCK_LIGHT, WallpaperType.LOCK_DARK.oppositeTheme());
     }
+
+    @Test
+    public void shouldUseLiveServiceForHome_onlyWhenLiveActiveAndThemeMode() {
+        assertTrue(WallpaperUtil.shouldUseLiveServiceForHome(true, true));
+        assertFalse(WallpaperUtil.shouldUseLiveServiceForHome(true, false));
+        assertFalse(WallpaperUtil.shouldUseLiveServiceForHome(false, true));
+        assertFalse(WallpaperUtil.shouldUseLiveServiceForHome(false, false));
+    }
 }

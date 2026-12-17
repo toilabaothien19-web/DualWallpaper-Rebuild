@@ -3,4 +3,4 @@
     android:description="@string/wallpaper_service_description"
     android:settingsActivity="de.dlyt.yanndroid.dualwallpaper.ui.activity.MainActivity"
     android:supportsMultipleDisplays="true"
-    android:thumbnail="@mipmap/ic_launcher" />
+    android:thumbnail="@drawable/wallpaper_preview_thumb" />

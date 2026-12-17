@@ -61,7 +61,10 @@ public class Preferences {
     }
 
     public void setEnabled(boolean enabled) {
-        mSharedPreferences.edit().putBoolean(KEY_SERVICE_ENABLED, enabled).apply();
+        mSharedPreferences.edit()
+                .putBoolean(KEY_SERVICE_ENABLED, enabled)
+                .putBoolean(KEY_AUTOMATION_PAUSED, !enabled)
+                .apply();
     }
 
     public boolean changeWithTheme() {
@@ -109,11 +112,11 @@ public class Preferences {
     }
 
     public boolean isAutomationPaused() {
-        return mSharedPreferences.getBoolean(KEY_AUTOMATION_PAUSED, false);
+        return !isEnabled();
     }
 
     public void setAutomationPaused(boolean paused) {
-        mSharedPreferences.edit().putBoolean(KEY_AUTOMATION_PAUSED, paused).apply();
+        setEnabled(!paused);
     }
 
     public boolean isPendingApply() {

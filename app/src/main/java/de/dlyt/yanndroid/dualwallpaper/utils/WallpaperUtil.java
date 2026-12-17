@@ -105,6 +105,15 @@ public class WallpaperUtil {
         return automationPaused && !forceManual;
     }
 
+    /**
+     * Pure JVM-testable helper determining whether Home screen updates should be rendered through
+     * DualWallpaperService (only when DualWallpaperService is active AND Device Theme trigger is selected),
+     * versus applied statically via WallpaperManager.setStream(..., FLAG_SYSTEM).
+     */
+    public static boolean shouldUseLiveServiceForHome(boolean liveWallpaperActive, boolean isThemeMode) {
+        return liveWallpaperActive && isThemeMode;
+    }
+
     public String getWallpaperTypePath(WallpaperType type) {
         return mContext.getFilesDir().getPath() + type.fileName;
     }
@@ -155,14 +164,24 @@ public class WallpaperUtil {
                     return;
                 }
 
-                boolean liveWallpaperActive = ThemeTrigger.isWallpaperServiceActive(mContext);
+                boolean useLiveHome = shouldUseLiveServiceForHome(
+                        ThemeTrigger.isWallpaperServiceActive(mContext),
+                        prefs.changeWithTheme());
                 boolean anyApplied = false;
                 String lastError = null;
 
-                if (liveWallpaperActive) {
+                if (useLiveHome) {
                     if (shouldApplySlot(true, homeEnabled, lockEnabled)) {
-                        DualWallpaperService.requestRefresh(mContext);
-                        anyApplied = true;
+                        boolean refreshed = DualWallpaperService.requestRefresh(mContext);
+                        if (refreshed) {
+                            anyApplied = true;
+                        } else {
+                            // No active Engine received the signal; apply static Home wallpaper so it is never stale.
+                            WallpaperType homeType = darkMode ? WallpaperType.HOME_DARK : WallpaperType.HOME_LIGHT;
+                            ApplyResult homeRes = applyStaticWallpaperIfNeeded(homeType, darkMode, force);
+                            if (homeRes.applied) anyApplied = true;
+                            if (homeRes.error != null) lastError = homeRes.error;
+                        }
                     }
                     if (shouldApplySlot(false, homeEnabled, lockEnabled)) {
                         WallpaperType lockType = darkMode ? WallpaperType.LOCK_DARK : WallpaperType.LOCK_LIGHT;
@@ -490,13 +509,15 @@ public class WallpaperUtil {
 
         boolean isNowDark = preferences.isDesiredDarkMode(mContext);
         if (type.light != isNowDark) {
-            if (type.home && ThemeTrigger.isWallpaperServiceActive(mContext)) {
-                DualWallpaperService.requestRefresh(mContext);
-                preferences.recordApplyEvent("edit", Preferences.STATUS_SUCCESS, isNowDark ? "dark" : "light");
+            boolean useLiveHome = type.home && shouldUseLiveServiceForHome(
+                    ThemeTrigger.isWallpaperServiceActive(mContext),
+                    preferences.changeWithTheme());
+            if (useLiveHome && DualWallpaperService.requestRefresh(mContext)) {
+                preferences.recordApplyEvent("wallpaper_edit", Preferences.STATUS_SUCCESS, isNowDark ? "dark" : "light");
             } else {
                 ApplyResult res = applyStaticWallpaperIfNeeded(type, isNowDark, true);
                 if (res.applied) {
-                    preferences.recordApplyEvent("edit", Preferences.STATUS_SUCCESS, isNowDark ? "dark" : "light");
+                    preferences.recordApplyEvent("wallpaper_edit", Preferences.STATUS_SUCCESS, isNowDark ? "dark" : "light");
                 }
             }
         }

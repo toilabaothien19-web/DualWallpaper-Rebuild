@@ -78,14 +78,11 @@
     <string name="preference_apply_lock_summary">"Cập nhật hình nền Màn hình khóa khi đổi giao diện hoặc theo lịch biểu."</string>
     <string name="preference_wait_screen_off_title">"Đợi tắt màn hình mới đổi"</string>
     <string name="preference_wait_screen_off_summary">"Trì hoãn áp hình nền cho đến khi tắt màn hình để tránh giật khi đang chơi game hoặc xem video."</string>
-    <string name="preference_pause_automation_title">"Tạm dừng tự động đổi"</string>
-    <string name="preference_pause_automation_summary">"Tạm dừng tự động chuyển đổi hình nền mà không làm mất cấu hình hiện tại."</string>
     <string name="preference_diagnostics_title">"Kiểm tra hoạt động nền"</string>
     <string name="preference_diagnostics_summary">"Kiểm tra tối ưu pin, quyền báo thức chính xác và lần đổi hình nền gần nhất."</string>
 
     <string name="qs_tile_label">"DualWallpaper"</string>
     <string name="qs_tile_active">"Đang hoạt động"</string>
-    <string name="qs_tile_paused">"Đang tạm dừng"</string>
     <string name="qs_tile_disabled">"Đang tắt"</string>
 
     <string name="crop_scale_fill">"Lấp đầy"</string>
@@ -131,4 +128,5 @@
     <string name="diagnostics_apply_triggered">"Đang áp dụng lại hình nền…"</string>
     <string name="diagnostics_open_battery">"Cài đặt pin"</string>
     <string name="diagnostics_open_alarm">"Quyền báo thức"</string>
+    <string name="diagnostics_close">"Đóng"</string>
 </resources>

@@ -11,8 +11,8 @@ import de.dlyt.yanndroid.dualwallpaper.R;
 import de.dlyt.yanndroid.dualwallpaper.utils.TriggerUtil;
 
 /**
- * Quick Settings Tile allowing instant Pause / Resume of DualWallpaper automation
- * directly from the One UI / Android Quick Settings panel.
+ * Quick Settings Tile directly synced with the main On/Off switch bar in MainActivity,
+ * allowing one-tap toggle of DualWallpaper automation from One UI / Android Quick Settings.
  */
 public class DualWallpaperTileService extends TileService {
 
@@ -36,19 +36,14 @@ public class DualWallpaperTileService extends TileService {
     public void onClick() {
         super.onClick();
         Preferences prefs = new Preferences(this);
-        if (!prefs.isEnabled()) {
-            prefs.setEnabled(true);
-            prefs.setAutomationPaused(false);
+        boolean nextEnabled = !prefs.isEnabled();
+        prefs.setEnabled(nextEnabled);
+        if (nextEnabled) {
             TriggerUtil.ensureTriggersSynced(this);
+            TriggerUtil.applyNow(this, "tile");
         } else {
-            boolean nextPaused = !prefs.isAutomationPaused();
-            prefs.setAutomationPaused(nextPaused);
-            if (nextPaused) {
-                ScreenOffQueue.cancel(this);
-                prefs.recordApplyEvent("tile", Preferences.STATUS_PAUSED, "");
-            } else {
-                TriggerUtil.applyNow(this, "tile");
-            }
+            TriggerUtil.stopAll(this);
+            prefs.recordApplyEvent("tile", Preferences.STATUS_PAUSED, "");
         }
         updateTileState();
     }
@@ -60,20 +55,15 @@ public class DualWallpaperTileService extends TileService {
         Preferences prefs = new Preferences(this);
         tile.setLabel(getString(R.string.qs_tile_label));
 
-        if (!prefs.isEnabled()) {
-            tile.setState(Tile.STATE_INACTIVE);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                tile.setSubtitle(getString(R.string.qs_tile_disabled));
-            }
-        } else if (prefs.isAutomationPaused()) {
-            tile.setState(Tile.STATE_INACTIVE);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                tile.setSubtitle(getString(R.string.qs_tile_paused));
-            }
-        } else {
+        if (prefs.isEnabled()) {
             tile.setState(Tile.STATE_ACTIVE);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 tile.setSubtitle(getString(R.string.qs_tile_active));
+            }
+        } else {
+            tile.setState(Tile.STATE_INACTIVE);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                tile.setSubtitle(getString(R.string.qs_tile_disabled));
             }
         }
         tile.updateTile();

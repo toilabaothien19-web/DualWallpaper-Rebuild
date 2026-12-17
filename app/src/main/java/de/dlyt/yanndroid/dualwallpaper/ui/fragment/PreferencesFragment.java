@@ -63,7 +63,6 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
     private SwitchBarPreference mSwitchBarPreference;
     private Preference mLiveWallpaperStatusPreference;
     private Preference mExactAlarmStatusPreference;
-    private SwitchPreferenceCompat mPausePreference;
     private Preference mDiagnosticsPreference;
     private int mLastOrientation = Configuration.ORIENTATION_UNDEFINED;
 
@@ -108,7 +107,6 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
         SwitchPreferenceCompat applyHomePref = findPreference(Preferences.KEY_APPLY_HOME_ENABLED);
         SwitchPreferenceCompat applyLockPref = findPreference(Preferences.KEY_APPLY_LOCK_ENABLED);
         SwitchPreferenceCompat waitScreenOffPref = findPreference(Preferences.KEY_WAIT_FOR_SCREEN_OFF);
-        mPausePreference = findPreference(Preferences.KEY_AUTOMATION_PAUSED);
         mDiagnosticsPreference = findPreference("diagnostics");
 
         if (mSwitchBarPreference != null) {
@@ -126,9 +124,11 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
                     }
                 } else {
                     TriggerUtil.stopAll(mContext);
+                    mPreferences.recordApplyEvent("manual", Preferences.STATUS_PAUSED, "");
                 }
                 DualWallpaperTileService.requestUpdate(mContext);
                 updateStatusPreferences(enabled, mPreferences.changeWithTheme());
+                updateDiagnosticsSummary();
                 return true;
             });
         }
@@ -256,22 +256,6 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
             });
         }
 
-        if (mPausePreference != null) {
-            mPausePreference.setOnPreferenceChangeListener((preference, newValue) -> {
-                boolean paused = Boolean.TRUE.equals(newValue);
-                mPreferences.setAutomationPaused(paused);
-                if (paused) {
-                    ScreenOffQueue.cancel(mContext);
-                    mPreferences.recordApplyEvent("manual", Preferences.STATUS_PAUSED, "");
-                } else if (mPreferences.isEnabled()) {
-                    TriggerUtil.applyNow(mContext, "manual");
-                }
-                DualWallpaperTileService.requestUpdate(mContext);
-                updateDiagnosticsSummary();
-                return true;
-            });
-        }
-
         if (mDiagnosticsPreference != null) {
             mDiagnosticsPreference.setOnPreferenceClickListener(preference -> {
                 showDiagnosticsDialog();
@@ -302,16 +286,13 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
     @Override
     public void onResume() {
         super.onResume();
-        // Sync switches in case user toggled via Quick Settings Tile while in background
+        // Sync master switch in case user toggled via Quick Settings Tile while in background
         if (mSwitchBarPreference != null) {
             mSwitchBarPreference.setChecked(mPreferences.isEnabled());
         }
-        if (mPausePreference != null) {
-            mPausePreference.setChecked(mPreferences.isAutomationPaused());
-        }
         updateStatusPreferences(mPreferences.isEnabled(), mPreferences.changeWithTheme());
         updateDiagnosticsSummary();
-        if (mPreferences.isEnabled() && !mPreferences.isAutomationPaused()) {
+        if (mPreferences.isEnabled()) {
             if (mPreferences.changeWithTheme() && TriggerUtil.isLiveWallpaperActive(mContext)) {
                 TriggerUtil.startThemeTrigger(mContext);
             } else if (!mPreferences.changeWithTheme()) {
@@ -388,7 +369,7 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
                         getView().postDelayed(this::updateDiagnosticsSummary, 600L);
                     }
                 })
-                .setNegativeButton(dev.oneuiproject.oneui.design.R.string.oui_common_cancel, null);
+                .setNegativeButton(R.string.diagnostics_close, null);
 
         if (!ignoringBattery) {
             builder.setNeutralButton(R.string.diagnostics_open_battery, (dialog, which) -> openBatterySettings());

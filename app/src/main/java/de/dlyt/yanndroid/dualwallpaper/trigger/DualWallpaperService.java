@@ -1,8 +1,11 @@
 package de.dlyt.yanndroid.dualwallpaper.trigger;
 
 import android.app.WallpaperColors;
+import android.content.BroadcastReceiver;
 import android.content.ComponentCallbacks2;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -39,14 +42,20 @@ import de.dlyt.yanndroid.dualwallpaper.utils.WallpaperUtil.WallpaperType;
  * Key properties:
  * - Bound by Android WallpaperManagerService via BIND_WALLPAPER (never calls startForeground(),
  *   eliminating the Samsung One UI Active Apps / Android 13+ Task Manager entry).
- * - Strictly event-driven drawing: 0 FPS and 0 CPU when idle or invisible.
- * - Supports multiple simultaneous engines (Home screen, Picker preview, foldable inner/outer screens).
+ * - Strictly event-driven drawing: 0 FPS and 0 CPU when idle. Draws a single sharp CENTER_CROP
+ *   frame on surface creation, resize, redraw requests, visibility changes, preview, theme shifts,
+ *   and explicit user updates.
+ * - Immediately updates WallpaperColors and notifies the system so Samsung One UI Color Palette
+ *   (Material You) extracts colors from the active Home wallpaper rather than any app icon.
  * - Preserves independent Home & Lock profiles: renders HOME_LIGHT / HOME_DARK directly on the
  *   Engine surface and asynchronously synchronizes LOCK_LIGHT / LOCK_DARK via WallpaperManager.FLAG_LOCK.
  */
 public class DualWallpaperService extends WallpaperService {
 
     private static final String TAG = "DualWallpaperService";
+    private static final String ACTION_INTERNAL_REFRESH =
+            "de.dlyt.yanndroid.dualwallpaper.action.INTERNAL_REFRESH_HOME";
+    private static final String EXTRA_FORCE_RELOAD = "extra_force_reload";
     private static final long CONFIG_DEBOUNCE_MS = 300L;
 
     private static final int FALLBACK_LIGHT_COLOR = Color.parseColor("#F5F6F8");
@@ -66,6 +75,19 @@ public class DualWallpaperService extends WallpaperService {
     private WallpaperUtil mWallpaperUtil;
     private boolean mLastAppliedDark;
     private boolean mPendingDark;
+
+    private final BroadcastReceiver mInternalRefreshReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (intent == null || !ACTION_INTERNAL_REFRESH.equals(intent.getAction())) {
+                return;
+            }
+            boolean force = intent.getBooleanExtra(EXTRA_FORCE_RELOAD, true);
+            refreshAllEngines(force, true);
+        }
+    };
+    private boolean mReceiverRegistered = false;
+
     private final Runnable mApplyThemeChangeRunnable = () -> {
         if (mPendingDark == mLastAppliedDark) {
             return;
@@ -84,7 +106,7 @@ public class DualWallpaperService extends WallpaperService {
             return;
         }
         if (mPreferences.isApplyHomeEnabled()) {
-            refreshAllEngines(false);
+            refreshAllEngines(true, true);
             mPreferences.recordApplyEvent("theme", Preferences.STATUS_SUCCESS, mLastAppliedDark ? "dark" : "light");
         }
         if (mWallpaperUtil != null && mPreferences.isApplyLockEnabled()) {
@@ -93,14 +115,38 @@ public class DualWallpaperService extends WallpaperService {
     };
 
     /**
-     * Immediately refreshes all live Engine surfaces when a wallpaper file, trigger mode,
-     * or scheduled time transition changes.
+     * Immediately refreshes all live Engine surfaces (even while MainActivity is in the foreground)
+     * when a wallpaper file, trigger mode, Home/Lock switch, or manual sync changes.
+     *
+     * @return true if at least one active Engine received the refresh signal directly.
      */
-    public static void requestRefresh(Context context) {
+    public static boolean requestRefresh(Context context) {
+        boolean signaled = false;
         DualWallpaperService service = sRunningInstance.get();
         if (service != null) {
-            service.refreshAllEngines(true);
+            service.refreshAllEngines(true, true);
+            signaled = !ACTIVE_ENGINES.isEmpty();
+        } else if (!ACTIVE_ENGINES.isEmpty()) {
+            for (DualWallpaperEngine engine : ACTIVE_ENGINES) {
+                engine.requestDraw(true, true);
+            }
+            signaled = true;
         }
+
+        if (!signaled && context != null) {
+            try {
+                Intent refreshIntent = new Intent(ACTION_INTERNAL_REFRESH);
+                refreshIntent.setPackage(context.getPackageName());
+                refreshIntent.putExtra(EXTRA_FORCE_RELOAD, true);
+                context.getApplicationContext().sendBroadcast(refreshIntent);
+            } catch (RuntimeException ignored) {
+            }
+        }
+        return signaled;
+    }
+
+    public static boolean hasActiveEngine() {
+        return !ACTIVE_ENGINES.isEmpty();
     }
 
     @Override
@@ -112,6 +158,18 @@ public class DualWallpaperService extends WallpaperService {
         mLastAppliedDark = ThemeTrigger.isNowDark(getResources().getConfiguration());
         mPendingDark = mLastAppliedDark;
 
+        IntentFilter filter = new IntentFilter(ACTION_INTERNAL_REFRESH);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(mInternalRefreshReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                registerReceiver(mInternalRefreshReceiver, filter);
+            }
+            mReceiverRegistered = true;
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Unable to register internal refresh receiver", e);
+        }
+
         // Ensure independent Lock Screen stays synchronized with current active mode on service bind.
         if (mPreferences.isEnabled() && !mPreferences.isAutomationPaused() && mPreferences.isApplyLockEnabled()) {
             boolean desiredDark = mPreferences.isDesiredDarkMode(this);
@@ -122,6 +180,13 @@ public class DualWallpaperService extends WallpaperService {
     @Override
     public void onDestroy() {
         mMainHandler.removeCallbacks(mApplyThemeChangeRunnable);
+        if (mReceiverRegistered) {
+            try {
+                unregisterReceiver(mInternalRefreshReceiver);
+            } catch (IllegalArgumentException ignored) {
+            }
+            mReceiverRegistered = false;
+        }
         ACTIVE_ENGINES.clear();
         sRunningInstance.clear();
         mRenderExecutor.shutdownNow();
@@ -155,17 +220,33 @@ public class DualWallpaperService extends WallpaperService {
         }
     }
 
-    private void refreshAllEngines(boolean forceReload) {
+    private void refreshAllEngines(boolean forceReload, boolean drawImmediately) {
         for (DualWallpaperEngine engine : ACTIVE_ENGINES) {
-            engine.requestDraw(forceReload);
+            engine.requestDraw(forceReload, drawImmediately);
         }
     }
 
-    private boolean resolveActiveDarkMode(boolean isPreview) {
+    private boolean resolveActiveDarkMode() {
         if (mPreferences != null && !mPreferences.changeWithTheme()) {
             return TimeTrigger.isNowDark(mPreferences);
         }
         return ThemeTrigger.isNowDark(getResources().getConfiguration());
+    }
+
+    @Nullable
+    private File resolveHomeWallpaperFile(boolean isDark) {
+        WallpaperType primaryType = isDark ? WallpaperType.HOME_DARK : WallpaperType.HOME_LIGHT;
+        WallpaperType fallbackType = isDark ? WallpaperType.HOME_LIGHT : WallpaperType.HOME_DARK;
+
+        File targetFile = mWallpaperUtil.getWallpaperFile(primaryType);
+        if (targetFile.exists() && targetFile.length() > 0) {
+            return targetFile;
+        }
+        File fallbackFile = mWallpaperUtil.getWallpaperFile(fallbackType);
+        if (fallbackFile.exists() && fallbackFile.length() > 0) {
+            return fallbackFile;
+        }
+        return null;
     }
 
     private class DualWallpaperEngine extends Engine {
@@ -179,6 +260,7 @@ public class DualWallpaperService extends WallpaperService {
         private volatile boolean mNeedsRedraw = true;
         private volatile int mSurfaceWidth = 0;
         private volatile int mSurfaceHeight = 0;
+        private volatile Boolean mLockedHomeDarkMode = null;
 
         private Bitmap mCachedBitmap;
         private String mCachedKey;
@@ -198,8 +280,9 @@ public class DualWallpaperService extends WallpaperService {
             if (frame != null && frame.width() > 0 && frame.height() > 0) {
                 mSurfaceWidth = frame.width();
                 mSurfaceHeight = frame.height();
-                requestDraw(false);
             }
+            // Always paint the initial frame immediately (both live & preview) so the surface is never stale.
+            requestDraw(true, true);
         }
 
         @Override
@@ -213,16 +296,30 @@ public class DualWallpaperService extends WallpaperService {
                 if (sizeChanged) {
                     clearCachedBitmap();
                 }
-                requestDraw(sizeChanged);
+                requestDraw(sizeChanged || mNeedsRedraw, true);
             }
+        }
+
+        @Override
+        public void onSurfaceRedrawNeeded(SurfaceHolder holder) {
+            super.onSurfaceRedrawNeeded(holder);
+            mSurfaceReady = true;
+            Rect frame = holder.getSurfaceFrame();
+            if (frame != null && frame.width() > 0 && frame.height() > 0) {
+                mSurfaceWidth = frame.width();
+                mSurfaceHeight = frame.height();
+            }
+            requestDraw(false, true);
         }
 
         @Override
         public void onVisibilityChanged(boolean visible) {
             super.onVisibilityChanged(visible);
             mVisible = visible;
-            if (visible && mNeedsRedraw) {
-                requestDraw(false);
+            if (visible) {
+                if (mNeedsRedraw || hasActiveWallpaperChanged()) {
+                    requestDraw(false, true);
+                }
             }
         }
 
@@ -258,6 +355,29 @@ public class DualWallpaperService extends WallpaperService {
                         return mLastColors;
                     }
                 }
+                // Compute colors from a lightweight thumbnail synchronously if queried before first draw finishes.
+                boolean isDark = resolveEngineDarkMode(false);
+                File targetFile = resolveHomeWallpaperFile(isDark);
+                if (targetFile != null) {
+                    Bitmap sample = BitmapUtil.decodeSampledBitmapFromFile(targetFile.getPath(), 144, 256);
+                    if (sample != null) {
+                        try {
+                            WallpaperColors colors = WallpaperColors.fromBitmap(sample);
+                            synchronized (mBitmapLock) {
+                                mLastColors = colors;
+                            }
+                            return colors;
+                        } finally {
+                            sample.recycle();
+                        }
+                    }
+                }
+                int fallbackColor = isDark ? FALLBACK_DARK_COLOR : FALLBACK_LIGHT_COLOR;
+                WallpaperColors fallback = new WallpaperColors(Color.valueOf(fallbackColor), null, null);
+                synchronized (mBitmapLock) {
+                    mLastColors = fallback;
+                }
+                return fallback;
             }
             return super.onComputeColors();
         }
@@ -269,13 +389,59 @@ public class DualWallpaperService extends WallpaperService {
             }
         }
 
-        void requestDraw(boolean forceReload) {
-            if (!mSurfaceReady || mSurfaceWidth <= 0 || mSurfaceHeight <= 0) {
+        private boolean resolveEngineDarkMode(boolean forceRefresh) {
+            boolean desiredDark = resolveActiveDarkMode();
+            boolean homeEnabled = mPreferences == null || mPreferences.isApplyHomeEnabled();
+            boolean allowHomeSwitch = isPreview()
+                    || (homeEnabled && (forceRefresh || mPreferences == null || mPreferences.isEnabled()));
+            if (allowHomeSwitch) {
+                mLockedHomeDarkMode = desiredDark;
+                return desiredDark;
+            }
+            // Keep the last drawn theme when automation is off or Home screen switching is disabled.
+            if (mLockedHomeDarkMode == null) {
+                mLockedHomeDarkMode = desiredDark;
+            }
+            return mLockedHomeDarkMode;
+        }
+
+        private boolean hasActiveWallpaperChanged() {
+            boolean isDark = resolveEngineDarkMode(false);
+            File targetFile = resolveHomeWallpaperFile(isDark);
+            if (targetFile == null) {
+                synchronized (mBitmapLock) {
+                    return mCachedKey != null;
+                }
+            }
+            String expectedKey = targetFile.getPath() + "|" + targetFile.lastModified()
+                    + "|" + mSurfaceWidth + "x" + mSurfaceHeight;
+            synchronized (mBitmapLock) {
+                return !expectedKey.equals(mCachedKey)
+                        || mCachedBitmap == null
+                        || mCachedBitmap.isRecycled();
+            }
+        }
+
+        void requestDraw(boolean forceReload, boolean drawEvenIfInvisible) {
+            if (!mSurfaceReady) {
                 mNeedsRedraw = true;
                 return;
             }
-            if (!mVisible && !isPreview()) {
-                // Defer drawing until the wallpaper becomes visible; avoids wasted background GPU/CPU work.
+
+            SurfaceHolder holder = getSurfaceHolder();
+            if (holder != null && (mSurfaceWidth <= 0 || mSurfaceHeight <= 0)) {
+                Rect frame = holder.getSurfaceFrame();
+                if (frame != null && frame.width() > 0 && frame.height() > 0) {
+                    mSurfaceWidth = frame.width();
+                    mSurfaceHeight = frame.height();
+                }
+            }
+            if (mSurfaceWidth <= 0 || mSurfaceHeight <= 0) {
+                mNeedsRedraw = true;
+                return;
+            }
+
+            if (!drawEvenIfInvisible && !mVisible && !isPreview()) {
                 mNeedsRedraw = true;
                 if (forceReload) {
                     clearCachedBitmap();
@@ -286,7 +452,7 @@ public class DualWallpaperService extends WallpaperService {
             final int generation = mDrawGeneration.incrementAndGet();
             final int targetWidth = mSurfaceWidth;
             final int targetHeight = mSurfaceHeight;
-            final boolean isDark = resolveActiveDarkMode(isPreview());
+            final boolean isDark = resolveEngineDarkMode(forceReload);
 
             if (mRenderExecutor.isShutdown()) {
                 return;
@@ -301,18 +467,7 @@ public class DualWallpaperService extends WallpaperService {
         }
 
         private void drawFrame(int generation, int width, int height, boolean isDark, boolean forceReload) {
-            WallpaperType primaryType = isDark ? WallpaperType.HOME_DARK : WallpaperType.HOME_LIGHT;
-            WallpaperType fallbackType = isDark ? WallpaperType.HOME_LIGHT : WallpaperType.HOME_DARK;
-
-            File targetFile = mWallpaperUtil.getWallpaperFile(primaryType);
-            if (!targetFile.exists() || targetFile.length() <= 0) {
-                File fallbackFile = mWallpaperUtil.getWallpaperFile(fallbackType);
-                if (fallbackFile.exists() && fallbackFile.length() > 0) {
-                    targetFile = fallbackFile;
-                } else {
-                    targetFile = null;
-                }
-            }
+            File targetFile = resolveHomeWallpaperFile(isDark);
 
             Bitmap bitmapToDraw = null;
             boolean colorsChanged = false;
@@ -352,6 +507,12 @@ public class DualWallpaperService extends WallpaperService {
                 }
             } else {
                 clearCachedBitmap();
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                    int fallbackColor = isDark ? FALLBACK_DARK_COLOR : FALLBACK_LIGHT_COLOR;
+                    synchronized (mBitmapLock) {
+                        mLastColors = new WallpaperColors(Color.valueOf(fallbackColor), null, null);
+                    }
+                }
                 colorsChanged = true;
             }
 
@@ -393,12 +554,15 @@ public class DualWallpaperService extends WallpaperService {
                 }
             }
 
-            if (colorsChanged && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-                try {
-                    notifyColorsChanged();
-                } catch (RuntimeException e) {
-                    Log.w(TAG, "Failed to notify wallpaper colors", e);
-                }
+            if ((colorsChanged || forceReload) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                mMainHandler.post(() -> {
+                    if (!mSurfaceReady) return;
+                    try {
+                        notifyColorsChanged();
+                    } catch (RuntimeException e) {
+                        Log.w(TAG, "Failed to notify wallpaper colors", e);
+                    }
+                });
             }
         }
 
