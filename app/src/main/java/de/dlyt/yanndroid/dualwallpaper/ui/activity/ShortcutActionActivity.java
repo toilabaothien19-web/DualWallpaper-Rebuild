@@ -28,6 +28,7 @@ import de.dlyt.yanndroid.dualwallpaper.utils.TriggerUtil;
  */
 public class ShortcutActionActivity extends Activity {
 
+    public static final String ACTION_TOGGLE_MODE = "de.dlyt.yanndroid.dualwallpaper.action.TOGGLE_MODE";
     public static final String ACTION_APPLY_LIGHT = "de.dlyt.yanndroid.dualwallpaper.action.APPLY_LIGHT";
     public static final String ACTION_APPLY_DARK = "de.dlyt.yanndroid.dualwallpaper.action.APPLY_DARK";
     public static final String ACTION_TOGGLE_AUTOMATION = "de.dlyt.yanndroid.dualwallpaper.action.TOGGLE_AUTOMATION";
@@ -38,6 +39,13 @@ public class ShortcutActionActivity extends Activity {
     private final Handler mMainHandler = new Handler(Looper.getMainLooper());
     private final AtomicBoolean mCompleted = new AtomicBoolean(false);
     private Runnable mTimeoutRunnable;
+
+    /**
+     * Pure JVM-testable helper returning the flipped target night mode for ACTION_TOGGLE_MODE.
+     */
+    public static boolean computeToggledNightMode(boolean currentEffectiveDark) {
+        return !currentEffectiveDark;
+    }
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -63,6 +71,16 @@ public class ShortcutActionActivity extends Activity {
         final Context appContext = getApplicationContext();
 
         switch (action) {
+            case ACTION_TOGGLE_MODE: {
+                Preferences prefs = new Preferences(appContext);
+                boolean nextDark = computeToggledNightMode(prefs.getEffectiveNightMode(appContext));
+                int toastRes = nextDark ? R.string.shortcut_toast_switched_dark : R.string.shortcut_toast_switched_light;
+                armSafetyTimeout(appContext, toastRes);
+                TriggerUtil.applyForcedProfile(appContext, nextDark, "routine",
+                        () -> completeWithToast(appContext, toastRes));
+                break;
+            }
+
             case ACTION_APPLY_LIGHT:
                 armSafetyTimeout(appContext, R.string.shortcut_toast_applied_light);
                 TriggerUtil.applyForcedProfile(appContext, false, "routine",

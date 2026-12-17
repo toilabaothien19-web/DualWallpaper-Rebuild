@@ -93,6 +93,7 @@
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <intent-filter>
+                <action android:name="de.dlyt.yanndroid.dualwallpaper.action.TOGGLE_MODE" />
                 <action android:name="de.dlyt.yanndroid.dualwallpaper.action.APPLY_LIGHT" />
                 <action android:name="de.dlyt.yanndroid.dualwallpaper.action.APPLY_DARK" />
                 <action android:name="de.dlyt.yanndroid.dualwallpaper.action.TOGGLE_AUTOMATION" />

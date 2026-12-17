@@ -222,6 +222,7 @@ public class WallpaperUtil {
                 if (lastError != null && !anyApplied) {
                     prefs.recordApplyEvent(source, Preferences.STATUS_ERROR, lastError);
                 } else if (anyApplied) {
+                    prefs.setLastAppliedNightMode(darkMode);
                     prefs.recordApplyEvent(source, Preferences.STATUS_SUCCESS, darkMode ? "dark" : "light");
                 }
             } finally {
@@ -553,16 +554,21 @@ public class WallpaperUtil {
             return;
         }
 
-        boolean isNowDark = preferences.isDesiredDarkMode(mContext);
+        // Manual wallpaper edit/save always bypasses Wait-for-Screen-Off and cancels any pending queue.
+        ScreenOffQueue.cancel(mContext);
+
+        boolean isNowDark = preferences.getEffectiveNightMode(mContext);
         if (type.light != isNowDark) {
             boolean useLiveHome = type.home && shouldUseLiveServiceForHome(
                     ThemeTrigger.isWallpaperServiceActive(mContext),
                     preferences.changeWithTheme());
             if (useLiveHome && DualWallpaperService.requestRefresh(mContext)) {
+                preferences.setLastAppliedNightMode(isNowDark);
                 preferences.recordApplyEvent("wallpaper_edit", Preferences.STATUS_SUCCESS, isNowDark ? "dark" : "light");
             } else {
                 ApplyResult res = applyStaticWallpaperIfNeeded(type, isNowDark, true);
                 if (res.applied) {
+                    preferences.setLastAppliedNightMode(isNowDark);
                     preferences.recordApplyEvent("wallpaper_edit", Preferences.STATUS_SUCCESS, isNowDark ? "dark" : "light");
                 }
             }

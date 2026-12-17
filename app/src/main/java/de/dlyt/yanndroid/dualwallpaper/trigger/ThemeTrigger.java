@@ -25,18 +25,8 @@ public class ThemeTrigger {
         if (prefs.isAutomationPaused()) {
             return;
         }
-        boolean isDark = prefs.getEffectiveNightMode(appContext);
-        if (isWallpaperServiceActive(appContext)) {
-            if (prefs.isApplyHomeEnabled()) {
-                DualWallpaperService.requestRefresh(appContext);
-            }
-            if (prefs.isApplyLockEnabled()) {
-                new WallpaperUtil(appContext).applyLockWallpaperAsync(isDark, false, "theme", false, null);
-            }
-        } else {
-            // Apply static wallpapers once for the current effective mode until DualWallpaperService is active.
-            new WallpaperUtil(appContext).applyWallpapersAsync(isDark, false, "theme", false, null);
-        }
+        boolean effectiveDark = prefs.getEffectiveNightMode(appContext);
+        new WallpaperUtil(appContext).applyWallpapersAsync(effectiveDark, false, "theme", false, null);
     }
 
     public static void stop(Context context) {

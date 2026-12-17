@@ -96,21 +96,9 @@ public class DualWallpaperService extends WallpaperService {
         if (mPreferences == null || !mPreferences.isEnabled() || !mPreferences.changeWithTheme()) {
             return;
         }
-        if (WallpaperUtil.shouldSkipBecausePaused(mPreferences.isAutomationPaused(), false)) {
-            mPreferences.recordApplyEvent("theme", Preferences.STATUS_PAUSED, "");
-            return;
-        }
-        if (WallpaperUtil.shouldDeferForScreenOff(
-                mPreferences.isWaitForScreenOff(), DeviceUtil.isDeviceInteractive(this), false)) {
-            ScreenOffQueue.enqueue(this, mLastAppliedDark, "theme");
-            return;
-        }
-        if (mPreferences.isApplyHomeEnabled()) {
-            refreshAllEngines(true, true);
-            mPreferences.recordApplyEvent("theme", Preferences.STATUS_SUCCESS, mLastAppliedDark ? "dark" : "light");
-        }
-        if (mWallpaperUtil != null && mPreferences.isApplyLockEnabled()) {
-            mWallpaperUtil.applyLockWallpaperAsync(mLastAppliedDark, false, "theme", false, null);
+        if (mWallpaperUtil != null) {
+            boolean effectiveDark = mPreferences.getEffectiveNightMode(this);
+            mWallpaperUtil.applyWallpapersAsync(effectiveDark, false, "theme", false, null);
         }
     };
 
@@ -172,8 +160,10 @@ public class DualWallpaperService extends WallpaperService {
             Log.w(TAG, "Unable to register internal refresh receiver", e);
         }
 
-        // Ensure independent Lock Screen stays synchronized with current effective mode on service bind.
-        if (mPreferences.isEnabled() && !mPreferences.isAutomationPaused() && mPreferences.isApplyLockEnabled()) {
+        // Recover any pending screen-off transition across service restarts, or sync Lock Screen if none pending.
+        if (mPreferences.isPendingApply()) {
+            ScreenOffQueue.recoverIfPending(this);
+        } else if (mPreferences.isEnabled() && !mPreferences.isAutomationPaused() && mPreferences.isApplyLockEnabled()) {
             boolean effectiveDark = mPreferences.getEffectiveNightMode(this);
             mWallpaperUtil.applyLockWallpaperAsync(effectiveDark, false, "theme", false, null);
         }
@@ -437,18 +427,27 @@ public class DualWallpaperService extends WallpaperService {
         }
 
         private boolean resolveEngineDarkMode(boolean forceRefresh) {
-            boolean desiredDark = resolveActiveDarkMode();
+            boolean effectiveDark = resolveActiveDarkMode();
+            if (mPreferences != null && !isPreview()
+                    && mPreferences.isWaitForScreenOff() && mPreferences.isPendingApply()) {
+                boolean heldDark = Preferences.resolveDisplayedNightMode(
+                        effectiveDark, true, true,
+                        mPreferences.getLastAppliedNightMode(), false);
+                mLockedHomeDarkMode = heldDark;
+                return heldDark;
+            }
+
             boolean homeEnabled = mPreferences == null || mPreferences.isApplyHomeEnabled();
-            boolean hasManualOverride = mPreferences != null && mPreferences.getManualDarkOverride() != null;
+            boolean hasManualOverride = mPreferences != null && mPreferences.hasManualModeOverride();
             boolean allowHomeSwitch = isPreview()
                     || (homeEnabled && (forceRefresh || hasManualOverride || mPreferences == null || mPreferences.isEnabled()));
             if (allowHomeSwitch) {
-                mLockedHomeDarkMode = desiredDark;
-                return desiredDark;
+                mLockedHomeDarkMode = effectiveDark;
+                return effectiveDark;
             }
             // Keep the last drawn theme when automation is off or Home screen switching is disabled.
             if (mLockedHomeDarkMode == null) {
-                mLockedHomeDarkMode = desiredDark;
+                mLockedHomeDarkMode = effectiveDark;
             }
             return mLockedHomeDarkMode;
         }
@@ -596,6 +595,10 @@ public class DualWallpaperService extends WallpaperService {
                         }
                     }
                     mNeedsRedraw = false;
+                    if (!isPreview() && mPreferences != null
+                            && !(mPreferences.isPendingApply() && mPreferences.isWaitForScreenOff())) {
+                        mPreferences.setLastAppliedNightMode(isDark);
+                    }
                 }
             } catch (IllegalArgumentException | IllegalStateException e) {
                 Log.w(TAG, "Surface became invalid during draw", e);

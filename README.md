@@ -2,7 +2,7 @@
 
 A lightweight, modernized continuation of [Yanndroid/DualWallpaper](https://github.com/Yanndroid/DualWallpaper) built in pure **Java + XML** with authentic **Samsung One UI (SESL)** styling. Automatically switch separate **Light** and **Dark** static wallpapers for your **Home Screen** and **Lock Screen** — with near-zero background battery usage, no persistent foreground service, no ads, no root, and zero storage permissions.
 
-> **Attribution & License:** Forked from [Yanndroid/DualWallpaper](https://github.com/Yanndroid/DualWallpaper) and maintained under the original [MIT License](LICENSE).
+> **Credits & License:** Rebuilt and maintained by **FadeX**, forked from [Yanndroid/DualWallpaper](https://github.com/Yanndroid/DualWallpaper) under the original [MIT License](LICENSE).
 
 ---
 
@@ -17,9 +17,9 @@ A lightweight, modernized continuation of [Yanndroid/DualWallpaper](https://gith
   - **Single-photo Light → Dark / Lock workflow:** Quick *Copy from Light/Dark/Home* plus real-time **Dimming**, pure-Java **StackBlur** (no RenderScript), **Contrast**, **Vignette**, and **Grayscale** — pre-rendered once on a background thread at save time so switching costs zero CPU.
 - **Smooth & Non-Intrusive Triggers:**
   - **Device Theme** (with Material You loop protection & debounce) or **Scheduled Time** (with Android 12+ Exact Alarm handling and reboot/timezone recovery).
-  - **Wait for Screen Off:** Defers wallpaper transitions until `ACTION_SCREEN_OFF` (+600 ms settle check) to avoid stutter during games or video playback.
+  - **Wait for Screen Off:** Defers automatic wallpaper transitions until `ACTION_SCREEN_OFF` (+600 ms settle check) while keeping manual actions instant, preventing stutter during games or video playback.
   - **Quick Settings Tile:** One-tap On/Off control synced directly with the main switch bar.
-- **Samsung Modes & Routines Integration:** 4 static Android App Shortcuts (*Apply Light*, *Apply Dark*, *Toggle Auto Switch*, *Re-apply Current*) available directly inside **Samsung Modes & Routines** and launcher long-press menus.
+- **Samsung Modes & Routines Integration:** 4 static Android App Shortcuts (**Light / Dark**, **On / Off**, **Light Set**, **Dark Set**) with distinct icons available directly inside **Samsung Modes & Routines** and launcher long-press menus.
 - **Android Photo Picker & Share Sheet:** Zero storage permissions; share any image directly from Gallery or Browser into any of the 4 slots.
 - **Zero-Permission Backup & Restore (SAF):** Export/import settings and saved wallpapers as a `.zip` archive via Android's Storage Access Framework with strict Zip Slip protection and manifest validation.
 - **Foldable Optimization (Z Fold / Z Flip):** Smooth aspect-ratio re-framing when folding/unfolding and optional separate **Cover / Main** display crops (shown only on foldable hardware).
@@ -43,10 +43,17 @@ Connect DualWallpaper to any Samsung Mode or Routine (e.g., Sleep, Work, Battery
 1. Open **Settings → Modes and Routines → Routines** and tap **+** to create a routine.
 2. Set your **If** condition (time, location, charging, app opened, etc.).
 3. Under **Then**, tap **Apps → Open an app or do an app action → DualWallpaper**, and pick one of the 4 instant actions:
-   - *Apply Light wallpapers*
-   - *Apply Dark wallpapers*
-   - *Toggle auto switch*
-   - *Re-apply current wallpaper*
+   - *Light / Dark* (flip between Light and Dark sets)
+   - *On / Off* (toggle automatic switching)
+   - *Light set* (apply Light wallpapers)
+   - *Dark set* (apply Dark wallpapers)
+
+---
+
+## Credits & Maintainer
+
+- **Maintainer (Rebuild):** **FadeX**
+- **Original Author:** [Yanndroid](https://github.com/Yanndroid/DualWallpaper) (MIT License)
 
 ---
 

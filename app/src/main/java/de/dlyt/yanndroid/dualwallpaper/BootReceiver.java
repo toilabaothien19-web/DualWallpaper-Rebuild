@@ -7,8 +7,7 @@ import android.content.Intent;
 import android.os.Build;
 import android.os.UserManager;
 
-import de.dlyt.yanndroid.dualwallpaper.trigger.DualWallpaperService;
-import de.dlyt.yanndroid.dualwallpaper.trigger.ThemeTrigger;
+import de.dlyt.yanndroid.dualwallpaper.trigger.ScreenOffQueue;
 import de.dlyt.yanndroid.dualwallpaper.trigger.TimeTrigger;
 import de.dlyt.yanndroid.dualwallpaper.utils.WallpaperUtil;
 
@@ -54,20 +53,22 @@ public class BootReceiver extends BroadcastReceiver {
             return;
         }
 
+        if (preferences.isPendingApply() && preferences.isWaitForScreenOff()) {
+            ScreenOffQueue.recoverIfPending(appContext);
+            if (!preferences.changeWithTheme()) {
+                TimeTrigger.scheduleAlarms(appContext);
+            }
+            finish.run();
+            return;
+        }
+
         boolean forceApply = preferences.isPendingApply() || Intent.ACTION_USER_UNLOCKED.equals(action);
 
         if (preferences.changeWithTheme()) {
             // DualWallpaperService is automatically bound by WallpaperManagerService on boot;
             // never launch a Foreground Service from BootReceiver.
             boolean isDark = preferences.getEffectiveNightMode(appContext);
-            if (ThemeTrigger.isWallpaperServiceActive(appContext)) {
-                if (preferences.isApplyHomeEnabled()) {
-                    DualWallpaperService.requestRefresh(appContext);
-                }
-                new WallpaperUtil(appContext).applyLockWallpaperAsync(isDark, forceApply, "boot", false, finish);
-            } else {
-                new WallpaperUtil(appContext).applyWallpapersAsync(isDark, forceApply, "boot", false, finish);
-            }
+            new WallpaperUtil(appContext).applyWallpapersAsync(isDark, forceApply, "boot", false, finish);
         } else {
             TimeTrigger.scheduleAlarms(appContext);
             boolean isDark = preferences.getEffectiveNightMode(appContext);

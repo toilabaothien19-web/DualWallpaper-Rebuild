@@ -38,6 +38,7 @@ public class Preferences {
 
     public static final String KEY_MANUAL_MODE_OVERRIDE = "manual_mode_override";
     private static final String KEY_LAST_OBSERVED_SYSTEM_NIGHT = "last_observed_system_night_mode";
+    private static final String KEY_LAST_APPLIED_NIGHT_MODE = "last_applied_night_mode";
     private static final String KEY_FOLD_COVER_W = "fold_cover_width";
     private static final String KEY_FOLD_COVER_H = "fold_cover_height";
     private static final String KEY_FOLD_MAIN_W = "fold_main_width";
@@ -81,6 +82,22 @@ public class Preferences {
             return false;
         }
         return triggerNightMode;
+    }
+
+    /**
+     * Pure JVM-testable helper determining which Light/Dark profile DualWallpaperService.Engine
+     * should display: while a Wait-for-Screen-Off transition is pending on the live Home screen,
+     * holds lastAppliedNightMode so the new wallpaper is NEVER drawn prematurely before screen off.
+     */
+    public static boolean resolveDisplayedNightMode(boolean effectiveNightMode,
+                                                    boolean waitForScreenOff,
+                                                    boolean pendingApply,
+                                                    int lastAppliedNightMode,
+                                                    boolean isPreview) {
+        if (!isPreview && waitForScreenOff && pendingApply && lastAppliedNightMode >= 0) {
+            return lastAppliedNightMode == 1;
+        }
+        return effectiveNightMode;
     }
 
     /**
@@ -263,6 +280,14 @@ public class Preferences {
         return null;
     }
 
+    public int getLastAppliedNightMode() {
+        return mSharedPreferences.getInt(KEY_LAST_APPLIED_NIGHT_MODE, -1);
+    }
+
+    public void setLastAppliedNightMode(boolean darkMode) {
+        mSharedPreferences.edit().putInt(KEY_LAST_APPLIED_NIGHT_MODE, darkMode ? 1 : 0).apply();
+    }
+
     public boolean isPendingApply() {
         return mSharedPreferences.getBoolean(KEY_PENDING_APPLY, false);
     }
@@ -272,7 +297,7 @@ public class Preferences {
         if (!pending) {
             editor.remove(KEY_PENDING_TARGET_DARK).remove(KEY_PENDING_TRIGGER_SOURCE);
         }
-        editor.apply();
+        editor.commit();
     }
 
     public void setPendingScreenOffApply(boolean targetDark, String source) {
@@ -280,7 +305,7 @@ public class Preferences {
                 .putBoolean(KEY_PENDING_APPLY, true)
                 .putInt(KEY_PENDING_TARGET_DARK, targetDark ? 1 : 0)
                 .putString(KEY_PENDING_TRIGGER_SOURCE, source != null ? source : "")
-                .apply();
+                .commit();
     }
 
     public int getPendingTargetDark() {

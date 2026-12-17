@@ -142,7 +142,7 @@
     <string name="preference_category_tools">"Tự động hóa &amp; Sao lưu"</string>
     <string name="preference_modes_routines_title">"Samsung Chế độ và Lịch trình"</string>
     <string name="preference_modes_routines_summary">"Kết nối các hành động đổi hình nền nhanh với Modes &amp; Routines hoặc phím tắt ứng dụng."</string>
-    <string name="modes_routines_guide_message">"Bạn có thể kích hoạt DualWallpaper ngay trong Chế độ và Lịch trình (Modes &amp; Routines) của Samsung chỉ với 3 bước:\n\n1. Mở Cài đặt → Chế độ và Lịch trình → Thêm lịch trình.\n2. Chọn điều kiện \"Nếu\" (thời gian, địa điểm, cắm sạc, mở ứng dụng...).\n3. Ở mục \"Thì\", chọn Ứng dụng → Mở ứng dụng hoặc thực hiện hành động ứng dụng → DualWallpaper và chọn bộ Sáng, Tối, Bật/Tắt hoặc Áp dụng lại.\n\nMẹo: Bạn cũng có thể nhấn giữ biểu tượng DualWallpaper để dùng nhanh các hành động này."</string>
+    <string name="modes_routines_guide_message">"Bạn có thể kích hoạt DualWallpaper ngay trong Chế độ và Lịch trình (Modes &amp; Routines) của Samsung chỉ với 3 bước:\n\n1. Mở Cài đặt → Chế độ và Lịch trình → Thêm lịch trình.\n2. Chọn điều kiện \"Nếu\" (thời gian, địa điểm, cắm sạc, mở ứng dụng...).\n3. Ở mục \"Thì\", chọn Ứng dụng → Mở ứng dụng hoặc thực hiện hành động ứng dụng → DualWallpaper và chọn Sáng / Tối, Bật / Tắt, Bộ Sáng hoặc Bộ Tối.\n\nMẹo: Bạn cũng có thể nhấn giữ biểu tượng DualWallpaper để dùng nhanh các hành động này."</string>
 
     <string name="preference_backup_export_title">"Sao lưu cài đặt"</string>
     <string name="preference_backup_export_summary">"Xuất toàn bộ thiết lập và hình nền (tùy chọn) ra tệp .zip."</string>
@@ -163,18 +163,22 @@
     <string name="backup_images_included">"Kèm %1$d tệp hình nền"</string>
     <string name="backup_images_not_included">"Chỉ có cài đặt (không kèm ảnh)"</string>
 
+    <string name="shortcut_toggle_mode_short">"Sáng / Tối"</string>
+    <string name="shortcut_toggle_mode_long">"Đảo nhanh bộ Sáng / Tối"</string>
     <string name="shortcut_apply_light_short">"Bộ Sáng"</string>
     <string name="shortcut_apply_light_long">"Áp dụng bộ hình nền Sáng"</string>
     <string name="shortcut_apply_dark_short">"Bộ Tối"</string>
     <string name="shortcut_apply_dark_long">"Áp dụng bộ hình nền Tối"</string>
     <string name="shortcut_toggle_short">"Bật / Tắt"</string>
     <string name="shortcut_toggle_long">"Bật / Tắt tự động đổi"</string>
-    <string name="shortcut_reapply_short">"Áp dụng lại"</string>
-    <string name="shortcut_reapply_long">"Áp dụng lại hình nền hiện tại"</string>
 
-    <string name="shortcut_toast_applied_light">"Đã áp dụng bộ hình nền Sáng"</string>
-    <string name="shortcut_toast_applied_dark">"Đã áp dụng bộ hình nền Tối"</string>
+    <string name="shortcut_toast_switched_light">"Đã chuyển sang bộ Sáng"</string>
+    <string name="shortcut_toast_switched_dark">"Đã chuyển sang bộ Tối"</string>
+    <string name="shortcut_toast_applied_light">"Đã áp dụng bộ Sáng"</string>
+    <string name="shortcut_toast_applied_dark">"Đã áp dụng bộ Tối"</string>
     <string name="shortcut_toast_automation_on">"Đã bật tự động đổi hình nền"</string>
     <string name="shortcut_toast_automation_off">"Đã tắt tự động đổi hình nền"</string>
     <string name="shortcut_toast_reapplied">"Đang áp dụng lại hình nền hiện tại…"</string>
+
+    <string name="about_maintainer_credit">"Phát triển lại &amp; duy trì bởi FadeX\nDự án gốc của Yanndroid (MIT)"</string>
 </resources>

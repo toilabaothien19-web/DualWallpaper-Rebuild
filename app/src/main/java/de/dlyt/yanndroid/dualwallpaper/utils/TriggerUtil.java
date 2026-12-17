@@ -34,6 +34,7 @@ public class TriggerUtil {
 
     public static void applyNow(Context context, String source, Runnable onComplete) {
         Context appContext = context.getApplicationContext();
+        ScreenOffQueue.cancel(appContext);
         Preferences preferences = new Preferences(appContext);
         boolean currentSystemNight = ThemeTrigger.isNowDark(appContext);
         preferences.clearManualModeOverride(currentSystemNight);
@@ -44,8 +45,8 @@ public class TriggerUtil {
 
     /**
      * Immediately applies a specific Light or Dark wallpaper profile (used by App Shortcuts and
-     * Samsung Modes & Routines), persisting manual_mode_override alongside the current OS Night
-     * Mode baseline so the override holds until another shortcut is tapped or OS Night Mode actually toggles.
+     * Samsung Modes & Routines), cancelling any pending screen-off queue and persisting
+     * manual_mode_override alongside the current OS Night Mode baseline.
      */
     public static void applyForcedProfile(Context context, boolean darkMode, String source) {
         applyForcedProfile(context, darkMode, source, null);
@@ -53,6 +54,7 @@ public class TriggerUtil {
 
     public static void applyForcedProfile(Context context, boolean darkMode, String source, Runnable onComplete) {
         Context appContext = context.getApplicationContext();
+        ScreenOffQueue.cancel(appContext);
         Preferences preferences = new Preferences(appContext);
         boolean currentSystemNight = ThemeTrigger.isNowDark(appContext);
         preferences.setManualModeOverride(
@@ -69,8 +71,8 @@ public class TriggerUtil {
 
     /**
      * Idempotent startup synchronization called from MainActivity.onCreate().
-     * Ensures scheduled alarms are registered without redundantly re-applying already active
-     * wallpapers (preventing Android 12+ Material You Activity reload loops).
+     * Ensures scheduled alarms and any pending screen-off queue stay consistent without
+     * redundantly re-applying already active wallpapers.
      */
     public static void ensureTriggersSynced(Context context) {
         Context appContext = context.getApplicationContext();
@@ -87,13 +89,20 @@ public class TriggerUtil {
             DualWallpaperTileService.requestUpdate(appContext);
             return;
         }
+        if (preferences.isPendingApply()) {
+            ScreenOffQueue.recoverIfPending(appContext);
+        }
         if (preferences.changeWithTheme()) {
             stopTimeTrigger(appContext);
-            ThemeTrigger.start(appContext);
+            if (!preferences.isPendingApply()) {
+                ThemeTrigger.start(appContext);
+            }
         } else {
             TimeTrigger.scheduleAlarms(appContext);
-            boolean desiredDark = preferences.getEffectiveNightMode(appContext);
-            new WallpaperUtil(appContext).applyWallpapersAsync(desiredDark, false, "time", false, null);
+            if (!preferences.isPendingApply()) {
+                boolean desiredDark = preferences.getEffectiveNightMode(appContext);
+                new WallpaperUtil(appContext).applyWallpapersAsync(desiredDark, false, "time", false, null);
+            }
         }
         DualWallpaperTileService.requestUpdate(appContext);
     }

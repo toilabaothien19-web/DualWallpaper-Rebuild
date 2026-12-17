@@ -38,8 +38,8 @@ public class TimeTrigger extends BroadcastReceiver {
             return;
         }
 
-        // Schedule the next occurrence immediately so transitions continue daily (DST & Doze safe).
-        preferences.clearManualDarkOverride();
+        // Reaching a new scheduled boundary clears any earlier manual override and schedules next alarm.
+        preferences.clearManualModeOverride(ThemeTrigger.isNowDark(appContext));
         scheduleAlarms(appContext);
 
         boolean targetDark = ACTION_SET_NIGHT.equals(action);

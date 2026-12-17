@@ -145,7 +145,7 @@
     <string name="preference_category_tools">"Automation &amp; Backup"</string>
     <string name="preference_modes_routines_title">"Samsung Modes &amp; Routines"</string>
     <string name="preference_modes_routines_summary">"Connect instant wallpaper actions to Samsung Routines or app icon shortcuts."</string>
-    <string name="modes_routines_guide_message">"You can trigger DualWallpaper directly from Samsung Modes &amp; Routines in 3 steps:\n\n1. Open Settings → Modes and Routines → Add routine.\n2. Choose your \"If\" trigger (time, location, charging, app opened, etc.).\n3. Under \"Then\", choose Apps → Open an app or do an app action → DualWallpaper, and select Light, Dark, Toggle, or Re-apply.\n\nTip: You can also long-press the DualWallpaper app icon for the same quick actions."</string>
+    <string name="modes_routines_guide_message">"You can trigger DualWallpaper directly from Samsung Modes &amp; Routines in 3 steps:\n\n1. Open Settings → Modes and Routines → Add routine.\n2. Choose your \"If\" trigger (time, location, charging, app opened, etc.).\n3. Under \"Then\", choose Apps → Open an app or do an app action → DualWallpaper, and select Light / Dark, On / Off, Light set, or Dark set.\n\nTip: You can also long-press the DualWallpaper app icon for the same quick actions."</string>
 
     <string name="preference_backup_export_title">"Back up settings"</string>
     <string name="preference_backup_export_summary">"Save your preferences and optional wallpapers to a .zip file."</string>
@@ -166,19 +166,23 @@
     <string name="backup_images_included">"%1$d wallpaper files included"</string>
     <string name="backup_images_not_included">"Settings only (no images)"</string>
 
-    <string name="shortcut_apply_light_short">"Light mode"</string>
+    <string name="shortcut_toggle_mode_short">"Light / Dark"</string>
+    <string name="shortcut_toggle_mode_long">"Switch Light / Dark wallpapers"</string>
+    <string name="shortcut_apply_light_short">"Light set"</string>
     <string name="shortcut_apply_light_long">"Apply Light wallpapers"</string>
-    <string name="shortcut_apply_dark_short">"Dark mode"</string>
+    <string name="shortcut_apply_dark_short">"Dark set"</string>
     <string name="shortcut_apply_dark_long">"Apply Dark wallpapers"</string>
-    <string name="shortcut_toggle_short">"Toggle auto"</string>
+    <string name="shortcut_toggle_short">"On / Off"</string>
     <string name="shortcut_toggle_long">"Toggle automatic switching"</string>
-    <string name="shortcut_reapply_short">"Re-apply"</string>
-    <string name="shortcut_reapply_long">"Re-apply current wallpaper"</string>
 
+    <string name="shortcut_toast_switched_light">"Switched to Light wallpapers"</string>
+    <string name="shortcut_toast_switched_dark">"Switched to Dark wallpapers"</string>
     <string name="shortcut_toast_applied_light">"Applied Light wallpapers"</string>
     <string name="shortcut_toast_applied_dark">"Applied Dark wallpapers"</string>
     <string name="shortcut_toast_automation_on">"Automatic switching enabled"</string>
     <string name="shortcut_toast_automation_off">"Automatic switching turned off"</string>
     <string name="shortcut_toast_reapplied">"Re-applying current wallpaper…"</string>
+
+    <string name="about_maintainer_credit">"Rebuilt &amp; maintained by FadeX\nOriginal project by Yanndroid (MIT)"</string>
 
 </resources>

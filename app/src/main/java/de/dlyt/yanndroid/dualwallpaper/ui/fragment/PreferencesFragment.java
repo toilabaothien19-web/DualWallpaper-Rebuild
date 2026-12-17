@@ -190,6 +190,8 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
                     } else {
                         TriggerUtil.startTimeTrigger(mContext);
                     }
+                    // Manual re-enable applies immediately and cancels any stale pending screen-off queue.
+                    TriggerUtil.applyNow(mContext, "manual");
                 } else {
                     TriggerUtil.stopAll(mContext);
                     mPreferences.recordApplyEvent("manual", Preferences.STATUS_PAUSED, "");
@@ -316,9 +318,14 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
         if (mWaitScreenOffPref != null) {
             mWaitScreenOffPref.setOnPreferenceChangeListener((preference, newValue) -> {
                 boolean wait = Boolean.TRUE.equals(newValue);
+                boolean wasPending = mPreferences.isPendingApply();
                 mPreferences.setWaitForScreenOff(wait);
                 if (!wait) {
                     ScreenOffQueue.cancel(mContext);
+                    if (wasPending && mPreferences.isEnabled()) {
+                        TriggerUtil.applyNow(mContext, "manual");
+                        updateDiagnosticsSummary();
+                    }
                 }
                 return true;
             });
@@ -396,7 +403,9 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
         super.onResume();
         syncUiFromPreferences();
         if (mPreferences.isEnabled()) {
-            if (mPreferences.changeWithTheme() && TriggerUtil.isLiveWallpaperActive(mContext)) {
+            if (mPreferences.isPendingApply()) {
+                ScreenOffQueue.recoverIfPending(mContext);
+            } else if (mPreferences.changeWithTheme() && TriggerUtil.isLiveWallpaperActive(mContext)) {
                 TriggerUtil.startThemeTrigger(mContext);
             } else if (!mPreferences.changeWithTheme()) {
                 TimeTrigger.scheduleAlarms(mContext);
