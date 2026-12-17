@@ -1,7 +1,6 @@
 package de.dlyt.yanndroid.dualwallpaper.ui.fragment;
 
 import android.content.ActivityNotFoundException;
-import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
@@ -32,7 +31,6 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
-import java.util.Locale;
 
 import de.dlyt.yanndroid.dualwallpaper.Preferences;
 import de.dlyt.yanndroid.dualwallpaper.R;
@@ -50,8 +48,9 @@ import dev.oneuiproject.oneui.utils.PreferenceUtils;
 
 public class PreferencesFragment extends PreferenceFragmentCompat {
 
-    private static final String SAMSUNG_DRESSROOM_PACKAGE = "com.samsung.android.app.dressroom";
     private static final String SAMSUNG_WALLPAPER_SETTING_ACTION = "com.samsung.intent.action.WALLPAPER_SETTING";
+    private static final String SETTINGS_EXTRA_FRAGMENT_ARGS_KEY = ":settings:fragment_args_key";
+    private static final String SETTINGS_WALLPAPERS_THEMES_KEY = "wallpapers_themes";
 
     private Context mContext;
     private Preferences mPreferences;
@@ -270,98 +269,34 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
     }
 
     /**
-     * Opens system Wallpaper & Style across Samsung One UI 4–8+ and non-Samsung Android devices
-     * without ever misrouting to the Live Wallpaper Picker (livepicker).
-     *
-     * Priority order:
-     * 1. ACTION_SET_WALLPAPER explicitly targeting com.samsung.android.app.dressroom
-     * 2. Query ACTION_SET_WALLPAPER activities matching dressroom / themecenter / android.settings
-     *    (strictly excluding livepicker and our own package) and launch directly by ComponentName
-     * 3. Legacy Samsung action com.samsung.intent.action.WALLPAPER_SETTING
-     * 4. Non-Samsung fallback: chooser for ACTION_SET_WALLPAPER only if a non-livepicker handler
-     *    exists (excluding livepicker components), otherwise Settings.ACTION_DISPLAY_SETTINGS.
+     * Opens Samsung Wallpaper & Style only when the resolved Activity is explicitly exported
+     * and unprotected (no system permission guard). Otherwise falls back directly to system
+     * Settings highlighted at "wallpapers_themes" (or plain Settings) so it never misroutes
+     * to third-party crop tools or the Live Wallpaper Picker.
      */
     private void openWallpaperAndStyle() {
         if (mContext == null) return;
         PackageManager pm = mContext.getPackageManager();
-        String selfPkg = mContext.getPackageName();
 
-        // Step 1: Direct ACTION_SET_WALLPAPER targeting Samsung Wallpaper & Style (dressroom)
-        Intent dressroomIntent = new Intent(Intent.ACTION_SET_WALLPAPER)
-                .setPackage(SAMSUNG_DRESSROOM_PACKAGE);
-        if (tryStartResolvedActivity(pm, dressroomIntent)) {
-            return;
-        }
-
-        // Step 2: Query ACTION_SET_WALLPAPER and pick dressroom / themecenter / android.settings
-        Intent baseSetWallpaper = new Intent(Intent.ACTION_SET_WALLPAPER);
-        List<ResolveInfo> resolved = pm != null ? pm.queryIntentActivities(baseSetWallpaper, 0) : null;
-        if (resolved != null && !resolved.isEmpty()) {
-            String[] preferredKeywords = new String[]{"dressroom", "themecenter", "android.settings"};
-            for (String keyword : preferredKeywords) {
-                for (ResolveInfo info : resolved) {
-                    if (info == null || info.activityInfo == null) continue;
-                    ActivityInfo ai = info.activityInfo;
-                    String pkg = ai.packageName;
-                    if (pkg == null || pkg.equals(selfPkg)) continue;
-                    String pkgLower = pkg.toLowerCase(Locale.ROOT);
-                    if (pkgLower.contains("livepicker")) continue;
-                    if (pkgLower.contains(keyword)) {
-                        Intent explicit = new Intent(Intent.ACTION_SET_WALLPAPER)
-                                .setComponent(new ComponentName(pkg, ai.name));
-                        if (tryStartActivityDirect(explicit)) {
-                            return;
-                        }
-                    }
-                }
-            }
-        }
-
-        // Step 3: Legacy Samsung Wallpaper Setting action (older One UI versions)
-        if (tryStartResolvedActivity(pm, new Intent(SAMSUNG_WALLPAPER_SETTING_ACTION))) {
-            return;
-        }
-
-        // Step 4: Non-Samsung fallback — only open chooser if a valid non-livepicker activity exists
-        if (resolved != null && !resolved.isEmpty()) {
-            List<ComponentName> livePickerComponents = new ArrayList<>();
-            boolean hasNonLivePicker = false;
-            for (ResolveInfo info : resolved) {
-                if (info == null || info.activityInfo == null) continue;
-                ActivityInfo ai = info.activityInfo;
-                String pkg = ai.packageName;
-                if (pkg == null || pkg.equals(selfPkg)) continue;
-                if (pkg.toLowerCase(Locale.ROOT).contains("livepicker")) {
-                    livePickerComponents.add(new ComponentName(pkg, ai.name));
-                } else {
-                    hasNonLivePicker = true;
-                }
-            }
-
-            if (hasNonLivePicker) {
-                Intent chooser = Intent.createChooser(
-                        new Intent(Intent.ACTION_SET_WALLPAPER),
-                        mContext.getString(R.string.related_wallpaper_and_style));
-                if (!livePickerComponents.isEmpty()) {
-                    chooser.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS,
-                            livePickerComponents.toArray(new ComponentName[0]));
-                }
-                if (tryStartActivityDirect(chooser)) {
+        // Step 1: Try Samsung Wallpaper Setting ONLY if exported == true and permission == null.
+        if (pm != null) {
+            Intent samsungIntent = new Intent(SAMSUNG_WALLPAPER_SETTING_ACTION);
+            ResolveInfo resolved = pm.resolveActivity(samsungIntent, 0);
+            if (resolved != null && resolved.activityInfo != null) {
+                ActivityInfo ai = resolved.activityInfo;
+                if (ai.exported && ai.permission == null && tryStartActivityDirect(samsungIntent)) {
                     return;
                 }
             }
         }
 
-        // Final fallback: Display Settings
-        safeStartActivityWithFallbacks(new Intent(Settings.ACTION_DISPLAY_SETTINGS));
-    }
-
-    private boolean tryStartResolvedActivity(PackageManager pm, Intent intent) {
-        if (intent == null) return false;
-        if (pm != null && intent.resolveActivity(pm) == null) {
-            return false;
+        // Step 2: Open OS Settings directly (highlighting Wallpaper & Style on One UI), fallback to plain Settings.
+        Intent highlightedSettings = new Intent(Settings.ACTION_SETTINGS)
+                .putExtra(SETTINGS_EXTRA_FRAGMENT_ARGS_KEY, SETTINGS_WALLPAPERS_THEMES_KEY);
+        if (tryStartActivityDirect(highlightedSettings)) {
+            return;
         }
-        return tryStartActivityDirect(intent);
+        safeStartActivityWithFallbacks(new Intent(Settings.ACTION_SETTINGS));
     }
 
     private boolean tryStartActivityDirect(Intent intent) {

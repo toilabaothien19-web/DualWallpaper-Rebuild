@@ -12,6 +12,12 @@ import static org.junit.Assert.assertTrue;
 public class GitHubUpdaterTest {
 
     @Test
+    public void repositoryUrls_matchCanonicalRepository() {
+        assertEquals("https://github.com/toilabaothien19-web/DualWallpaper-Rebuild", GitHubUpdater.REPO_URL);
+        assertEquals("https://github.com/toilabaothien19-web/DualWallpaper-Rebuild/releases", GitHubUpdater.RELEASES_PAGE_URL);
+    }
+
+    @Test
     public void isNewerVersion_semverComparisons() {
         assertTrue(GitHubUpdater.isNewerVersion("0.1.0", "v0.2.0"));
         assertTrue(GitHubUpdater.isNewerVersion("0.1.0", "0.1.1"));
