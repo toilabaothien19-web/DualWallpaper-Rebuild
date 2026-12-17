@@ -7,6 +7,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
 
+import de.dlyt.yanndroid.dualwallpaper.Preferences;
 import de.dlyt.yanndroid.dualwallpaper.utils.WallpaperUtil;
 
 /**
@@ -20,13 +21,21 @@ public class ThemeTrigger {
 
     public static void start(Context context) {
         Context appContext = context.getApplicationContext();
+        Preferences prefs = new Preferences(appContext);
+        if (prefs.isAutomationPaused()) {
+            return;
+        }
         boolean isDark = isNowDark(appContext);
         if (isWallpaperServiceActive(appContext)) {
-            DualWallpaperService.requestRefresh(appContext);
-            new WallpaperUtil(appContext).applyLockWallpaperAsync(isDark, false, null);
+            if (prefs.isApplyHomeEnabled()) {
+                DualWallpaperService.requestRefresh(appContext);
+            }
+            if (prefs.isApplyLockEnabled()) {
+                new WallpaperUtil(appContext).applyLockWallpaperAsync(isDark, false, "theme", false, null);
+            }
         } else {
             // Apply static wallpapers once for the current theme until the user activates DualWallpaperService.
-            new WallpaperUtil(appContext).applyWallpapersAsync(isDark, false, null);
+            new WallpaperUtil(appContext).applyWallpapersAsync(isDark, false, "theme", false, null);
         }
     }
 

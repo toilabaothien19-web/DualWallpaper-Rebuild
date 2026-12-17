@@ -69,4 +69,70 @@
     <string name="update_action_open_github">"Open on GitHub"</string>
     <string name="update_action_skip_version">"Skip this version"</string>
 
+    <string name="dialog_copy_from_light">"Copy from Light mode"</string>
+    <string name="dialog_copy_from_dark">"Copy from Dark mode"</string>
+    <string name="dialog_copy_from_home">"Copy from Home screen"</string>
+    <string name="preview_disabled_badge">"Off"</string>
+
+    <string name="preference_category_behavior">"Screens &amp; Behavior"</string>
+    <string name="preference_apply_home_title">"Apply to Home screen"</string>
+    <string name="preference_apply_home_summary">"Update the Home screen wallpaper when switching themes or schedules."</string>
+    <string name="preference_apply_lock_title">"Apply to Lock screen"</string>
+    <string name="preference_apply_lock_summary">"Update the Lock screen wallpaper when switching themes or schedules."</string>
+    <string name="preference_wait_screen_off_title">"Wait for screen off"</string>
+    <string name="preference_wait_screen_off_summary">"Delay wallpaper changes until the screen turns off to avoid stutter during games or videos."</string>
+    <string name="preference_pause_automation_title">"Pause automatic switching"</string>
+    <string name="preference_pause_automation_summary">"Temporarily pause automatic wallpaper changes without disabling your setup."</string>
+    <string name="preference_diagnostics_title">"Background diagnostics"</string>
+    <string name="preference_diagnostics_summary">"Check battery settings, exact alarm permission, and last wallpaper update."</string>
+
+    <string name="qs_tile_label">"DualWallpaper"</string>
+    <string name="qs_tile_active">"Active"</string>
+    <string name="qs_tile_paused">"Paused"</string>
+    <string name="qs_tile_disabled">"Off"</string>
+
+    <string name="crop_scale_fill">"Fill"</string>
+    <string name="crop_scale_fit">"Fit"</string>
+    <string name="crop_scale_stretch">"Stretch"</string>
+    <string name="crop_fit_bg_blur">"Bg: Blur"</string>
+    <string name="crop_fit_bg_black">"Bg: Black"</string>
+    <string name="crop_fit_bg_white">"Bg: White"</string>
+    <string name="crop_overlay_guide">"Guide"</string>
+    <string name="crop_overlay_lock">"Clock guide"</string>
+    <string name="crop_overlay_home">"Icon grid"</string>
+    <string name="crop_effects">"Effects"</string>
+
+    <string name="effect_dimming">"Dimming"</string>
+    <string name="effect_blur">"Blur"</string>
+    <string name="effect_contrast">"Contrast"</string>
+    <string name="effect_vignette">"Vignette"</string>
+    <string name="effect_grayscale">"Grayscale"</string>
+
+    <string name="diagnostics_summary_format">"%1$s · %2$s"</string>
+    <string name="diagnostics_dialog_message">"Battery background: %1$s\nExact alarm: %2$s\n\nLast wallpaper update:\n%3$s"</string>
+    <string name="diagnostics_battery_unrestricted">"Unrestricted"</string>
+    <string name="diagnostics_battery_optimized">"Optimized (may delay switching)"</string>
+    <string name="diagnostics_alarm_granted">"Allowed"</string>
+    <string name="diagnostics_alarm_denied">"Not allowed (required for exact schedule)"</string>
+    <string name="diagnostics_alarm_auto">"Supported automatically"</string>
+    <string name="diagnostics_last_none">"No activity recorded yet"</string>
+    <string name="diagnostics_last_value">"%1$s (%2$s)\nStatus: %3$s"</string>
+    <string name="diagnostics_source_theme">"Device theme"</string>
+    <string name="diagnostics_source_time">"Schedule"</string>
+    <string name="diagnostics_source_boot">"Device boot"</string>
+    <string name="diagnostics_source_screen_off">"Screen off"</string>
+    <string name="diagnostics_source_tile">"Quick Settings"</string>
+    <string name="diagnostics_source_manual">"Manual"</string>
+    <string name="diagnostics_source_unknown">"System"</string>
+    <string name="diagnostics_status_success">"Applied"</string>
+    <string name="diagnostics_status_waiting_screen_off">"Waiting for screen off"</string>
+    <string name="diagnostics_status_paused">"Paused"</string>
+    <string name="diagnostics_status_skipped">"Skipped (already applied or disabled)"</string>
+    <string name="diagnostics_status_error">"Failed"</string>
+    <string name="diagnostics_status_error_detail">"Failed (%1$s)"</string>
+    <string name="diagnostics_apply_now">"Apply now"</string>
+    <string name="diagnostics_apply_triggered">"Applying wallpaper…"</string>
+    <string name="diagnostics_open_battery">"Battery settings"</string>
+    <string name="diagnostics_open_alarm">"Alarm permission"</string>
+
 </resources>

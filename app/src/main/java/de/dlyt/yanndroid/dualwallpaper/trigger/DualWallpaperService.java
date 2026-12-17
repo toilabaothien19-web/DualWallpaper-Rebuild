@@ -29,6 +29,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import de.dlyt.yanndroid.dualwallpaper.Preferences;
 import de.dlyt.yanndroid.dualwallpaper.utils.BitmapUtil;
+import de.dlyt.yanndroid.dualwallpaper.utils.DeviceUtil;
 import de.dlyt.yanndroid.dualwallpaper.utils.WallpaperUtil;
 import de.dlyt.yanndroid.dualwallpaper.utils.WallpaperUtil.WallpaperType;
 
@@ -70,11 +71,24 @@ public class DualWallpaperService extends WallpaperService {
             return;
         }
         mLastAppliedDark = mPendingDark;
-        if (mPreferences != null && mPreferences.isEnabled() && mPreferences.changeWithTheme()) {
+        if (mPreferences == null || !mPreferences.isEnabled() || !mPreferences.changeWithTheme()) {
+            return;
+        }
+        if (WallpaperUtil.shouldSkipBecausePaused(mPreferences.isAutomationPaused(), false)) {
+            mPreferences.recordApplyEvent("theme", Preferences.STATUS_PAUSED, "");
+            return;
+        }
+        if (WallpaperUtil.shouldDeferForScreenOff(
+                mPreferences.isWaitForScreenOff(), DeviceUtil.isDeviceInteractive(this), false)) {
+            ScreenOffQueue.enqueue(this, mLastAppliedDark, "theme");
+            return;
+        }
+        if (mPreferences.isApplyHomeEnabled()) {
             refreshAllEngines(false);
-            if (mWallpaperUtil != null) {
-                mWallpaperUtil.applyLockWallpaperAsync(mLastAppliedDark, false, null);
-            }
+            mPreferences.recordApplyEvent("theme", Preferences.STATUS_SUCCESS, mLastAppliedDark ? "dark" : "light");
+        }
+        if (mWallpaperUtil != null && mPreferences.isApplyLockEnabled()) {
+            mWallpaperUtil.applyLockWallpaperAsync(mLastAppliedDark, false, "theme", false, null);
         }
     };
 
@@ -99,9 +113,9 @@ public class DualWallpaperService extends WallpaperService {
         mPendingDark = mLastAppliedDark;
 
         // Ensure independent Lock Screen stays synchronized with current active mode on service bind.
-        if (mPreferences.isEnabled()) {
+        if (mPreferences.isEnabled() && !mPreferences.isAutomationPaused() && mPreferences.isApplyLockEnabled()) {
             boolean desiredDark = mPreferences.isDesiredDarkMode(this);
-            mWallpaperUtil.applyLockWallpaperAsync(desiredDark, false, null);
+            mWallpaperUtil.applyLockWallpaperAsync(desiredDark, false, "theme", false, null);
         }
     }
 

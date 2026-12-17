@@ -45,6 +45,15 @@ public class BootReceiver extends BroadcastReceiver {
             }
         };
 
+        if (preferences.isAutomationPaused()) {
+            if (!preferences.changeWithTheme()) {
+                TimeTrigger.scheduleAlarms(appContext);
+            }
+            preferences.recordApplyEvent("boot", Preferences.STATUS_PAUSED, "");
+            finish.run();
+            return;
+        }
+
         boolean forceApply = preferences.isPendingApply() || Intent.ACTION_USER_UNLOCKED.equals(action);
 
         if (preferences.changeWithTheme()) {
@@ -52,15 +61,17 @@ public class BootReceiver extends BroadcastReceiver {
             // never launch a Foreground Service from BootReceiver.
             boolean isDark = ThemeTrigger.isNowDark(appContext);
             if (ThemeTrigger.isWallpaperServiceActive(appContext)) {
-                DualWallpaperService.requestRefresh(appContext);
-                new WallpaperUtil(appContext).applyLockWallpaperAsync(isDark, forceApply, finish);
+                if (preferences.isApplyHomeEnabled()) {
+                    DualWallpaperService.requestRefresh(appContext);
+                }
+                new WallpaperUtil(appContext).applyLockWallpaperAsync(isDark, forceApply, "boot", false, finish);
             } else {
-                new WallpaperUtil(appContext).applyWallpapersAsync(isDark, forceApply, finish);
+                new WallpaperUtil(appContext).applyWallpapersAsync(isDark, forceApply, "boot", false, finish);
             }
         } else {
             TimeTrigger.scheduleAlarms(appContext);
             boolean isDark = TimeTrigger.isNowDark(preferences);
-            new WallpaperUtil(appContext).applyWallpapersAsync(isDark, forceApply, finish);
+            new WallpaperUtil(appContext).applyWallpapersAsync(isDark, forceApply, "boot", false, finish);
         }
     }
 

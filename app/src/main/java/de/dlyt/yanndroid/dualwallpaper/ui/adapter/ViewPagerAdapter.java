@@ -9,6 +9,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
@@ -17,6 +18,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import de.dlyt.yanndroid.dualwallpaper.Preferences;
 import de.dlyt.yanndroid.dualwallpaper.R;
 import de.dlyt.yanndroid.dualwallpaper.ui.dialog.WallpaperActionsDialog;
 import de.dlyt.yanndroid.dualwallpaper.utils.BitmapUtil;
@@ -25,6 +27,8 @@ import de.dlyt.yanndroid.dualwallpaper.utils.WallpaperUtil;
 import de.dlyt.yanndroid.dualwallpaper.utils.WallpaperUtil.WallpaperType;
 
 public class ViewPagerAdapter extends RecyclerView.Adapter<ViewPagerAdapter.ViewHolder> {
+
+    private static final float DISABLED_PREVIEW_ALPHA = 0.42f;
 
     private static final ExecutorService PREVIEW_EXECUTOR = Executors.newFixedThreadPool(2, r -> {
         Thread t = new Thread(r, "DualWallpaper-Preview");
@@ -36,15 +40,20 @@ public class ViewPagerAdapter extends RecyclerView.Adapter<ViewPagerAdapter.View
 
     private final Context mContext;
     private final WallpaperUtil mWallpaperUtil;
+    private final Preferences mPreferences;
 
     public static class ViewHolder extends RecyclerView.ViewHolder {
         final ImageView lock_screen_preview;
         final ImageView home_screen_preview;
+        final TextView lock_disabled_badge;
+        final TextView home_disabled_badge;
 
         public ViewHolder(@NonNull View itemView) {
             super(itemView);
             lock_screen_preview = itemView.findViewById(R.id.lock_screen_preview);
             home_screen_preview = itemView.findViewById(R.id.home_screen_preview);
+            lock_disabled_badge = itemView.findViewById(R.id.lock_disabled_badge);
+            home_disabled_badge = itemView.findViewById(R.id.home_disabled_badge);
         }
     }
 
@@ -52,6 +61,7 @@ public class ViewPagerAdapter extends RecyclerView.Adapter<ViewPagerAdapter.View
         super();
         this.mContext = context;
         this.mWallpaperUtil = wallpaperUtil;
+        this.mPreferences = new Preferences(context);
     }
 
     public String getTitle(int position) {
@@ -79,6 +89,13 @@ public class ViewPagerAdapter extends RecyclerView.Adapter<ViewPagerAdapter.View
 
         WallpaperType lockType = isLightModeTab ? WallpaperType.LOCK_LIGHT : WallpaperType.LOCK_DARK;
         WallpaperType homeType = isLightModeTab ? WallpaperType.HOME_LIGHT : WallpaperType.HOME_DARK;
+
+        boolean lockEnabled = mPreferences.isApplyLockEnabled();
+        boolean homeEnabled = mPreferences.isApplyHomeEnabled();
+        holder.lock_screen_preview.setAlpha(lockEnabled ? 1.0f : DISABLED_PREVIEW_ALPHA);
+        holder.home_screen_preview.setAlpha(homeEnabled ? 1.0f : DISABLED_PREVIEW_ALPHA);
+        holder.lock_disabled_badge.setVisibility(lockEnabled ? View.GONE : View.VISIBLE);
+        holder.home_disabled_badge.setVisibility(homeEnabled ? View.GONE : View.VISIBLE);
 
         String themeLabel = mContext.getString(isLightModeTab ? R.string.theme_light : R.string.theme_dark);
         holder.lock_screen_preview.setContentDescription(

@@ -19,9 +19,11 @@ import android.view.View;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
 import androidx.preference.DropDownPreference;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
+import androidx.preference.SwitchPreferenceCompat;
 import androidx.viewpager2.widget.ViewPager2;
 
 import com.google.android.material.tabs.TabLayout;
@@ -34,10 +36,13 @@ import java.util.List;
 
 import de.dlyt.yanndroid.dualwallpaper.Preferences;
 import de.dlyt.yanndroid.dualwallpaper.R;
+import de.dlyt.yanndroid.dualwallpaper.trigger.DualWallpaperTileService;
+import de.dlyt.yanndroid.dualwallpaper.trigger.ScreenOffQueue;
 import de.dlyt.yanndroid.dualwallpaper.trigger.ThemeTrigger;
 import de.dlyt.yanndroid.dualwallpaper.trigger.TimeTrigger;
 import de.dlyt.yanndroid.dualwallpaper.ui.activity.MainActivity;
 import de.dlyt.yanndroid.dualwallpaper.ui.adapter.ViewPagerAdapter;
+import de.dlyt.yanndroid.dualwallpaper.utils.DeviceUtil;
 import de.dlyt.yanndroid.dualwallpaper.utils.TriggerUtil;
 import de.dlyt.yanndroid.dualwallpaper.utils.WallpaperUtil;
 import dev.oneuiproject.oneui.dialog.StartEndTimePickerDialog;
@@ -55,8 +60,11 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
     private WallpaperUtil mWallpaperUtil;
     private ViewPagerAdapter mAdapter;
     private PreferenceRelatedCard mRelativeLinkCard;
+    private SwitchBarPreference mSwitchBarPreference;
     private Preference mLiveWallpaperStatusPreference;
     private Preference mExactAlarmStatusPreference;
+    private SwitchPreferenceCompat mPausePreference;
+    private Preference mDiagnosticsPreference;
     private int mLastOrientation = Configuration.ORIENTATION_UNDEFINED;
 
     public void initFields(ViewPagerAdapter adapter, WallpaperUtil wallpaperUtil) {
@@ -91,16 +99,22 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
         super.onCreate(bundle);
         mLastOrientation = getResources().getConfiguration().orientation;
 
-        SwitchBarPreference switchBarPreference = findPreference("service_enabled");
+        mSwitchBarPreference = findPreference(Preferences.KEY_SERVICE_ENABLED);
         LayoutPreference previewPreference = findPreference("preview");
         mLiveWallpaperStatusPreference = findPreference("live_wallpaper_status");
-        DropDownPreference modePreference = findPreference("service_mode");
+        DropDownPreference modePreference = findPreference(Preferences.KEY_SERVICE_MODE);
         Preference schedulePreference = findPreference("schedule");
         mExactAlarmStatusPreference = findPreference("exact_alarm_status");
+        SwitchPreferenceCompat applyHomePref = findPreference(Preferences.KEY_APPLY_HOME_ENABLED);
+        SwitchPreferenceCompat applyLockPref = findPreference(Preferences.KEY_APPLY_LOCK_ENABLED);
+        SwitchPreferenceCompat waitScreenOffPref = findPreference(Preferences.KEY_WAIT_FOR_SCREEN_OFF);
+        mPausePreference = findPreference(Preferences.KEY_AUTOMATION_PAUSED);
+        mDiagnosticsPreference = findPreference("diagnostics");
 
-        if (switchBarPreference != null) {
-            switchBarPreference.setOnPreferenceChangeListener((preference, newValue) -> {
+        if (mSwitchBarPreference != null) {
+            mSwitchBarPreference.setOnPreferenceChangeListener((preference, newValue) -> {
                 boolean enabled = Boolean.TRUE.equals(newValue);
+                mPreferences.setEnabled(enabled);
                 if (enabled) {
                     if (mPreferences.changeWithTheme()) {
                         TriggerUtil.startThemeTrigger(mContext);
@@ -113,6 +127,7 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
                 } else {
                     TriggerUtil.stopAll(mContext);
                 }
+                DualWallpaperTileService.requestUpdate(mContext);
                 updateStatusPreferences(enabled, mPreferences.changeWithTheme());
                 return true;
             });
@@ -200,7 +215,72 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
             });
         }
 
+        if (applyHomePref != null) {
+            applyHomePref.setOnPreferenceChangeListener((preference, newValue) -> {
+                boolean enabled = Boolean.TRUE.equals(newValue);
+                mPreferences.setApplyHomeEnabled(enabled);
+                mPreferences.clearAppliedState(true);
+                if (mAdapter != null) {
+                    mAdapter.notifyDataSetChanged();
+                }
+                if (enabled && mPreferences.isEnabled() && !mPreferences.isAutomationPaused()) {
+                    TriggerUtil.applyNow(mContext, "manual");
+                }
+                return true;
+            });
+        }
+
+        if (applyLockPref != null) {
+            applyLockPref.setOnPreferenceChangeListener((preference, newValue) -> {
+                boolean enabled = Boolean.TRUE.equals(newValue);
+                mPreferences.setApplyLockEnabled(enabled);
+                mPreferences.clearAppliedState(false);
+                if (mAdapter != null) {
+                    mAdapter.notifyDataSetChanged();
+                }
+                if (enabled && mPreferences.isEnabled() && !mPreferences.isAutomationPaused()) {
+                    TriggerUtil.applyNow(mContext, "manual");
+                }
+                return true;
+            });
+        }
+
+        if (waitScreenOffPref != null) {
+            waitScreenOffPref.setOnPreferenceChangeListener((preference, newValue) -> {
+                boolean wait = Boolean.TRUE.equals(newValue);
+                mPreferences.setWaitForScreenOff(wait);
+                if (!wait) {
+                    ScreenOffQueue.cancel(mContext);
+                }
+                return true;
+            });
+        }
+
+        if (mPausePreference != null) {
+            mPausePreference.setOnPreferenceChangeListener((preference, newValue) -> {
+                boolean paused = Boolean.TRUE.equals(newValue);
+                mPreferences.setAutomationPaused(paused);
+                if (paused) {
+                    ScreenOffQueue.cancel(mContext);
+                    mPreferences.recordApplyEvent("manual", Preferences.STATUS_PAUSED, "");
+                } else if (mPreferences.isEnabled()) {
+                    TriggerUtil.applyNow(mContext, "manual");
+                }
+                DualWallpaperTileService.requestUpdate(mContext);
+                updateDiagnosticsSummary();
+                return true;
+            });
+        }
+
+        if (mDiagnosticsPreference != null) {
+            mDiagnosticsPreference.setOnPreferenceClickListener(preference -> {
+                showDiagnosticsDialog();
+                return true;
+            });
+        }
+
         updateStatusPreferences(mPreferences.isEnabled(), mPreferences.changeWithTheme());
+        updateDiagnosticsSummary();
     }
 
     @Override
@@ -222,8 +302,16 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
     @Override
     public void onResume() {
         super.onResume();
+        // Sync switches in case user toggled via Quick Settings Tile while in background
+        if (mSwitchBarPreference != null) {
+            mSwitchBarPreference.setChecked(mPreferences.isEnabled());
+        }
+        if (mPausePreference != null) {
+            mPausePreference.setChecked(mPreferences.isAutomationPaused());
+        }
         updateStatusPreferences(mPreferences.isEnabled(), mPreferences.changeWithTheme());
-        if (mPreferences.isEnabled()) {
+        updateDiagnosticsSummary();
+        if (mPreferences.isEnabled() && !mPreferences.isAutomationPaused()) {
             if (mPreferences.changeWithTheme() && TriggerUtil.isLiveWallpaperActive(mContext)) {
                 TriggerUtil.startThemeTrigger(mContext);
             } else if (!mPreferences.changeWithTheme()) {
@@ -245,6 +333,129 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
                     && !TimeTrigger.canScheduleExactAlarms(mContext);
             mExactAlarmStatusPreference.setVisible(showExactAlarmPrompt);
         }
+    }
+
+    private void updateDiagnosticsSummary() {
+        if (mDiagnosticsPreference == null || mContext == null) return;
+        long lastTime = mPreferences.getLastApplyTimeMs();
+        if (lastTime <= 0L) {
+            mDiagnosticsPreference.setSummary(R.string.preference_diagnostics_summary);
+            return;
+        }
+        String statusText = formatDiagnosticsStatus(mPreferences.getLastApplyStatus(), mPreferences.getLastApplyDetail());
+        String formattedTime = formatTimestamp(lastTime);
+        mDiagnosticsPreference.setSummary(
+                mContext.getString(R.string.diagnostics_summary_format, statusText, formattedTime));
+    }
+
+    private void showDiagnosticsDialog() {
+        if (mContext == null) return;
+        boolean ignoringBattery = DeviceUtil.isIgnoringBatteryOptimizations(mContext);
+        String batteryLine = mContext.getString(
+                ignoringBattery ? R.string.diagnostics_battery_unrestricted : R.string.diagnostics_battery_optimized);
+
+        String alarmLine;
+        boolean needsExactAlarm = false;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            boolean granted = TimeTrigger.canScheduleExactAlarms(mContext);
+            needsExactAlarm = !granted;
+            alarmLine = mContext.getString(
+                    granted ? R.string.diagnostics_alarm_granted : R.string.diagnostics_alarm_denied);
+        } else {
+            alarmLine = mContext.getString(R.string.diagnostics_alarm_auto);
+        }
+
+        long lastTime = mPreferences.getLastApplyTimeMs();
+        String lastApplyLine;
+        if (lastTime <= 0L) {
+            lastApplyLine = mContext.getString(R.string.diagnostics_last_none);
+        } else {
+            String timeStr = formatTimestamp(lastTime);
+            String sourceStr = formatDiagnosticsSource(mPreferences.getLastApplySource());
+            String statusStr = formatDiagnosticsStatus(mPreferences.getLastApplyStatus(), mPreferences.getLastApplyDetail());
+            lastApplyLine = mContext.getString(R.string.diagnostics_last_value, timeStr, sourceStr, statusStr);
+        }
+
+        String message = mContext.getString(R.string.diagnostics_dialog_message, batteryLine, alarmLine, lastApplyLine);
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(mContext)
+                .setTitle(R.string.preference_diagnostics_title)
+                .setMessage(message)
+                .setPositiveButton(R.string.diagnostics_apply_now, (dialog, which) -> {
+                    TriggerUtil.applyNow(mContext, "manual");
+                    Toast.makeText(mContext, R.string.diagnostics_apply_triggered, Toast.LENGTH_SHORT).show();
+                    if (getView() != null) {
+                        getView().postDelayed(this::updateDiagnosticsSummary, 600L);
+                    }
+                })
+                .setNegativeButton(dev.oneuiproject.oneui.design.R.string.oui_common_cancel, null);
+
+        if (!ignoringBattery) {
+            builder.setNeutralButton(R.string.diagnostics_open_battery, (dialog, which) -> openBatterySettings());
+        } else if (needsExactAlarm) {
+            builder.setNeutralButton(R.string.diagnostics_open_alarm, (dialog, which) -> openExactAlarmSettings());
+        } else {
+            builder.setNeutralButton(R.string.related_app_info, (dialog, which) ->
+                    safeStartActivityWithFallbacks(new Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.fromParts("package", mContext.getPackageName(), null))));
+        }
+
+        builder.show();
+    }
+
+    private String formatTimestamp(long timeMs) {
+        Date date = new Date(timeMs);
+        String datePart = DateFormat.getMediumDateFormat(mContext).format(date);
+        String timePart = DateFormat.getTimeFormat(mContext).format(date);
+        return timePart + " · " + datePart;
+    }
+
+    private String formatDiagnosticsSource(String source) {
+        if (source == null) return mContext.getString(R.string.diagnostics_source_unknown);
+        switch (source) {
+            case "theme":
+                return mContext.getString(R.string.diagnostics_source_theme);
+            case "time":
+                return mContext.getString(R.string.diagnostics_source_time);
+            case "boot":
+                return mContext.getString(R.string.diagnostics_source_boot);
+            case "screen_off":
+                return mContext.getString(R.string.diagnostics_source_screen_off);
+            case "tile":
+                return mContext.getString(R.string.diagnostics_source_tile);
+            case "manual":
+            case "wallpaper_edit":
+                return mContext.getString(R.string.diagnostics_source_manual);
+            default:
+                return mContext.getString(R.string.diagnostics_source_unknown);
+        }
+    }
+
+    private String formatDiagnosticsStatus(String status, String detail) {
+        if (Preferences.STATUS_SUCCESS.equals(status)) {
+            return mContext.getString(R.string.diagnostics_status_success);
+        } else if (Preferences.STATUS_WAITING_SCREEN_OFF.equals(status)) {
+            return mContext.getString(R.string.diagnostics_status_waiting_screen_off);
+        } else if (Preferences.STATUS_PAUSED.equals(status)) {
+            return mContext.getString(R.string.diagnostics_status_paused);
+        } else if (Preferences.STATUS_SKIPPED.equals(status)) {
+            return mContext.getString(R.string.diagnostics_status_skipped);
+        } else if (Preferences.STATUS_ERROR.equals(status)) {
+            if (detail != null && !detail.isEmpty()) {
+                return mContext.getString(R.string.diagnostics_status_error_detail, detail);
+            }
+            return mContext.getString(R.string.diagnostics_status_error);
+        }
+        return mContext.getString(R.string.diagnostics_last_none);
+    }
+
+    private void openBatterySettings() {
+        safeStartActivityWithFallbacks(
+                new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+                new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", mContext.getPackageName(), null))
+        );
     }
 
     private void promptActivateLiveWallpaper() {

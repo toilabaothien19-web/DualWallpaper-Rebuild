@@ -89,4 +89,104 @@ public class BitmapUtilTest {
         assertArrayEquals(new int[]{0, 0, 1000, 2000},
                 BitmapUtil.computeNormalizedCropBounds(1000, 2000, -0.5f, -0.2f, 1.8f, 2.0f));
     }
+
+    @Test
+    public void imageEffects_identityAndClamping() {
+        BitmapUtil.ImageEffects id = BitmapUtil.ImageEffects.identity();
+        assertEquals(BitmapUtil.ScaleMode.FILL, id.scaleMode);
+        assertEquals(BitmapUtil.FitBackground.BLUR, id.fitBackground);
+        assertEquals(0, id.dimmingPercent);
+        assertEquals(0, id.blurRadius);
+        assertEquals(100, id.contrastPercent);
+        assertEquals(0, id.vignettePercent);
+        assertFalse(id.grayscale);
+        assertFalse(id.hasVisualFilters());
+
+        BitmapUtil.ImageEffects clamped = new BitmapUtil.ImageEffects(
+                null, null, 150, 99, 10, -20, true);
+        assertEquals(BitmapUtil.ScaleMode.FILL, clamped.scaleMode);
+        assertEquals(BitmapUtil.FitBackground.BLUR, clamped.fitBackground);
+        assertEquals(BitmapUtil.ImageEffects.MAX_DIMMING, clamped.dimmingPercent);
+        assertEquals(BitmapUtil.ImageEffects.MAX_BLUR, clamped.blurRadius);
+        assertEquals(BitmapUtil.ImageEffects.MIN_CONTRAST, clamped.contrastPercent);
+        assertEquals(BitmapUtil.ImageEffects.MIN_VIGNETTE, clamped.vignettePercent);
+        assertTrue(clamped.grayscale);
+        assertTrue(clamped.hasVisualFilters());
+    }
+
+    @Test
+    public void computeFitDestinationBounds_centersLandscapeAndPortraitWithinTarget() {
+        // Landscape 2000x1000 (2:1) fit inside 1000x2000 -> 1000x500 centered vertically (top=750, bottom=1250)
+        assertArrayEquals(new int[]{0, 750, 1000, 1250},
+                BitmapUtil.computeFitDestinationBounds(2000, 1000, 1000, 2000));
+        // Tall 500x2000 (1:4) fit inside 1000x2000 -> 500x2000 centered horizontally (left=250, right=750)
+        assertArrayEquals(new int[]{250, 0, 750, 2000},
+                BitmapUtil.computeFitDestinationBounds(500, 2000, 1000, 2000));
+        // Invalid source falls back safely to full target rect
+        assertArrayEquals(new int[]{0, 0, 1080, 2400},
+                BitmapUtil.computeFitDestinationBounds(0, -5, 1080, 2400));
+    }
+
+    @Test
+    public void computeDimmingAlphaAndContrastScale_clampedProperly() {
+        assertEquals(0, BitmapUtil.computeDimmingAlpha(0));
+        assertEquals(0, BitmapUtil.computeDimmingAlpha(-10));
+        assertEquals(128, BitmapUtil.computeDimmingAlpha(50));
+        assertEquals(204, BitmapUtil.computeDimmingAlpha(80));
+        assertEquals(204, BitmapUtil.computeDimmingAlpha(100)); // Clamped to MAX_DIMMING (80%)
+
+        assertEquals(0.5f, BitmapUtil.computeContrastScale(20), 0.001f);
+        assertEquals(1.0f, BitmapUtil.computeContrastScale(100), 0.001f);
+        assertEquals(1.5f, BitmapUtil.computeContrastScale(200), 0.001f);
+    }
+
+    @Test
+    public void buildColorMatrixValues_contrastAndGrayscale() {
+        float[] identity = BitmapUtil.buildColorMatrixValues(100, false);
+        assertEquals(20, identity.length);
+        assertEquals(1.0f, identity[0], 0.0001f);
+        assertEquals(1.0f, identity[6], 0.0001f);
+        assertEquals(1.0f, identity[12], 0.0001f);
+        assertEquals(0.0f, identity[4], 0.0001f);
+
+        float[] gray = BitmapUtil.buildColorMatrixValues(100, true);
+        assertEquals(0.299f, gray[0], 0.0001f);
+        assertEquals(0.587f, gray[1], 0.0001f);
+        assertEquals(0.114f, gray[2], 0.0001f);
+        assertEquals(0.299f, gray[5], 0.0001f);
+        assertEquals(0.587f, gray[6], 0.0001f);
+        assertEquals(0.114f, gray[7], 0.0001f);
+        assertEquals(1.0f, gray[18], 0.0001f);
+
+        float[] highContrast = BitmapUtil.buildColorMatrixValues(150, false);
+        assertEquals(1.5f, highContrast[0], 0.0001f);
+        assertEquals(-64.0f, highContrast[4], 0.01f);
+    }
+
+    @Test
+    public void stackBlurPixels_smoothsBoundaryAndHandlesEdgeCases() {
+        int w = 20;
+        int h = 20;
+        int[] pixels = new int[w * h];
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                pixels[y * w + x] = (x < w / 2) ? 0xFF000000 : 0xFFFFFFFF;
+            }
+        }
+
+        BitmapUtil.stackBlurPixels(pixels, w, h, 4);
+
+        // Edge pixel near boundary should be smoothed to an intermediate gray value
+        int midPixel = pixels[10 * w + 10];
+        int alpha = (midPixel >>> 24) & 0xFF;
+        int red = (midPixel >>> 16) & 0xFF;
+        assertEquals(0xFF, alpha);
+        assertTrue("Expected blurred boundary pixel > 20, got " + red, red > 20);
+        assertTrue("Expected blurred boundary pixel < 235, got " + red, red < 235);
+
+        // Defensive edge-case calls must not throw
+        BitmapUtil.stackBlurPixels(null, 10, 10, 5);
+        BitmapUtil.stackBlurPixels(new int[]{0xFF000000}, 1, 1, 5);
+        BitmapUtil.stackBlurPixels(pixels, w, h, 0);
+    }
 }

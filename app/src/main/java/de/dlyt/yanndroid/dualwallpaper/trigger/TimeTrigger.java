@@ -43,7 +43,7 @@ public class TimeTrigger extends BroadcastReceiver {
 
         boolean targetDark = ACTION_SET_NIGHT.equals(action);
         PendingResult pendingResult = goAsync();
-        new WallpaperUtil(appContext).applyWallpapersAsync(targetDark, false, () -> {
+        new WallpaperUtil(appContext).applyWallpapersAsync(targetDark, false, "time", false, () -> {
             try {
                 pendingResult.finish();
             } catch (IllegalStateException ignored) {
@@ -55,7 +55,7 @@ public class TimeTrigger extends BroadcastReceiver {
         Context appContext = context.getApplicationContext();
         scheduleAlarms(appContext);
         Preferences preferences = new Preferences(appContext);
-        new WallpaperUtil(appContext).applyWallpapersAsync(isNowDark(preferences), false, null);
+        new WallpaperUtil(appContext).applyWallpapersAsync(isNowDark(preferences), false, "time", false, null);
     }
 
     /**

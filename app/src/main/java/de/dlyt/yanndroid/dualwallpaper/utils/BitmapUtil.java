@@ -5,11 +5,15 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.ColorMatrix;
+import android.graphics.ColorMatrixColorFilter;
 import android.graphics.ImageDecoder;
 import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Point;
+import android.graphics.RadialGradient;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
@@ -428,6 +432,514 @@ public class BitmapUtil {
             return (tiny.getWidth() > 0 && tiny.getHeight() > 0) ? tiny.getPixel(0, 0) : fallbackColor;
         } finally {
             tiny.recycle();
+        }
+    }
+
+    public enum ScaleMode {
+        FILL,
+        FIT,
+        STRETCH;
+
+        public static ScaleMode fromOrdinal(int ordinal) {
+            ScaleMode[] values = values();
+            if (ordinal >= 0 && ordinal < values.length) {
+                return values[ordinal];
+            }
+            return FILL;
+        }
+    }
+
+    public enum FitBackground {
+        BLUR,
+        BLACK,
+        WHITE;
+
+        public static FitBackground fromOrdinal(int ordinal) {
+            FitBackground[] values = values();
+            if (ordinal >= 0 && ordinal < values.length) {
+                return values[ordinal];
+            }
+            return BLUR;
+        }
+    }
+
+    public static class ImageEffects {
+        public static final int MIN_DIMMING = 0;
+        public static final int MAX_DIMMING = 80;
+        public static final int MIN_BLUR = 0;
+        public static final int MAX_BLUR = 25;
+        public static final int MIN_CONTRAST = 50;
+        public static final int MAX_CONTRAST = 150;
+        public static final int DEFAULT_CONTRAST = 100;
+        public static final int MIN_VIGNETTE = 0;
+        public static final int MAX_VIGNETTE = 100;
+
+        public final ScaleMode scaleMode;
+        public final FitBackground fitBackground;
+        public final int dimmingPercent;
+        public final int blurRadius;
+        public final int contrastPercent;
+        public final int vignettePercent;
+        public final boolean grayscale;
+
+        public ImageEffects(ScaleMode scaleMode, FitBackground fitBackground,
+                            int dimmingPercent, int blurRadius,
+                            int contrastPercent, int vignettePercent, boolean grayscale) {
+            this.scaleMode = scaleMode != null ? scaleMode : ScaleMode.FILL;
+            this.fitBackground = fitBackground != null ? fitBackground : FitBackground.BLUR;
+            this.dimmingPercent = clampInt(dimmingPercent, MIN_DIMMING, MAX_DIMMING);
+            this.blurRadius = clampInt(blurRadius, MIN_BLUR, MAX_BLUR);
+            this.contrastPercent = clampInt(contrastPercent, MIN_CONTRAST, MAX_CONTRAST);
+            this.vignettePercent = clampInt(vignettePercent, MIN_VIGNETTE, MAX_VIGNETTE);
+            this.grayscale = grayscale;
+        }
+
+        public static ImageEffects identity() {
+            return new ImageEffects(ScaleMode.FILL, FitBackground.BLUR, 0, 0, DEFAULT_CONTRAST, 0, false);
+        }
+
+        public boolean hasVisualFilters() {
+            return dimmingPercent > 0 || blurRadius > 0
+                    || contrastPercent != DEFAULT_CONTRAST || vignettePercent > 0 || grayscale;
+        }
+    }
+
+    public static int clampInt(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
+    public static int computeDimmingAlpha(int dimmingPercent) {
+        int clamped = clampInt(dimmingPercent, ImageEffects.MIN_DIMMING, ImageEffects.MAX_DIMMING);
+        return Math.round(clamped * 255f / 100f);
+    }
+
+    public static float computeContrastScale(int contrastPercent) {
+        int clamped = clampInt(contrastPercent, ImageEffects.MIN_CONTRAST, ImageEffects.MAX_CONTRAST);
+        return clamped / 100f;
+    }
+
+    /**
+     * Pure JVM-testable helper computing {left, top, right, bottom} to fit (srcWidth x srcHeight)
+     * centered inside (dstWidth x dstHeight) preserving aspect ratio.
+     */
+    public static int[] computeFitDestinationBounds(int srcWidth, int srcHeight, int dstWidth, int dstHeight) {
+        int safeDstW = Math.max(1, dstWidth);
+        int safeDstH = Math.max(1, dstHeight);
+        if (srcWidth <= 0 || srcHeight <= 0) {
+            return new int[]{0, 0, safeDstW, safeDstH};
+        }
+        float scale = Math.min((float) safeDstW / (float) srcWidth, (float) safeDstH / (float) srcHeight);
+        int outW = Math.max(1, Math.min(safeDstW, Math.round(srcWidth * scale)));
+        int outH = Math.max(1, Math.min(safeDstH, Math.round(srcHeight * scale)));
+        int left = (safeDstW - outW) / 2;
+        int top = (safeDstH - outH) / 2;
+        return new int[]{left, top, left + outW, top + outH};
+    }
+
+    /**
+     * Pure JVM-testable 4x5 ColorMatrix array combining grayscale saturation and contrast scaling.
+     */
+    public static float[] buildColorMatrixValues(int contrastPercent, boolean grayscale) {
+        float c = computeContrastScale(contrastPercent);
+        float t = 128f * (1f - c);
+        if (grayscale) {
+            // ITU-R BT.601 luma weights multiplied by contrast scale
+            float r = 0.299f * c;
+            float g = 0.587f * c;
+            float b = 0.114f * c;
+            return new float[]{
+                    r, g, b, 0f, t,
+                    r, g, b, 0f, t,
+                    r, g, b, 0f, t,
+                    0f, 0f, 0f, 1f, 0f
+            };
+        }
+        return new float[]{
+                c, 0f, 0f, 0f, t,
+                0f, c, 0f, 0f, t,
+                0f, 0f, c, 0f, t,
+                0f, 0f, 0f, 1f, 0f
+        };
+    }
+
+    /**
+     * Decodes an existing local wallpaper file with downsampling for editing/copying into another slot.
+     */
+    public static Bitmap decodeSampledFilePreservingAspect(String path, int maxWidth, int maxHeight) {
+        if (path == null || maxWidth <= 0 || maxHeight <= 0) return null;
+        File file = new File(path);
+        if (!file.exists() || !file.isFile() || file.length() <= 0) return null;
+
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(path, bounds);
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
+
+        BitmapFactory.Options opts = new BitmapFactory.Options();
+        opts.inSampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, maxWidth, maxHeight);
+        opts.inPreferredConfig = Bitmap.Config.ARGB_8888;
+        return BitmapFactory.decodeFile(path, opts);
+    }
+
+    /**
+     * Pre-renders the final wallpaper bitmap at exact (targetWidth x targetHeight) using the
+     * selected ScaleMode (FILL / FIT / STRETCH) and visual effects (blur, contrast, grayscale,
+     * dimming, vignette). Always runs off the main thread at save time so triggers do zero filter work.
+     */
+    public static Bitmap renderWallpaper(Bitmap source, RectF normalizedCrop,
+                                         int targetWidth, int targetHeight,
+                                         ImageEffects effects, boolean recycleSource) {
+        if (source == null || source.isRecycled()) return null;
+        ImageEffects fx = effects != null ? effects : ImageEffects.identity();
+        int safeW = Math.max(1, targetWidth);
+        int safeH = Math.max(1, targetHeight);
+
+        Bitmap composed;
+        if (fx.scaleMode == ScaleMode.FILL && !fx.hasVisualFilters()) {
+            return cropAndScale(source, normalizedCrop, safeW, safeH, recycleSource);
+        }
+
+        if (fx.scaleMode == ScaleMode.FIT) {
+            composed = Bitmap.createBitmap(safeW, safeH, Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(composed);
+            Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
+
+            if (fx.fitBackground == FitBackground.WHITE) {
+                canvas.drawColor(Color.WHITE);
+            } else if (fx.fitBackground == FitBackground.BLACK) {
+                canvas.drawColor(Color.BLACK);
+            } else {
+                // Blurred background sampled from source image
+                Bitmap bgSmall = cropAndScale(source, null, Math.min(360, safeW), Math.min(640, safeH), false);
+                if (bgSmall != null) {
+                    Bitmap bgBlurred = stackBlur(bgSmall, 20);
+                    if (bgBlurred != bgSmall && !bgSmall.isRecycled()) {
+                        bgSmall.recycle();
+                    }
+                    if (bgBlurred != null) {
+                        canvas.drawBitmap(bgBlurred, null, new Rect(0, 0, safeW, safeH), paint);
+                        bgBlurred.recycle();
+                    }
+                } else {
+                    canvas.drawColor(Color.BLACK);
+                }
+            }
+
+            int[] fitBounds = computeFitDestinationBounds(source.getWidth(), source.getHeight(), safeW, safeH);
+            canvas.drawBitmap(source, null,
+                    new Rect(fitBounds[0], fitBounds[1], fitBounds[2], fitBounds[3]), paint);
+            if (recycleSource) {
+                source.recycle();
+            }
+        } else if (fx.scaleMode == ScaleMode.STRETCH) {
+            composed = Bitmap.createBitmap(safeW, safeH, Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(composed);
+            Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
+            canvas.drawBitmap(source, null, new Rect(0, 0, safeW, safeH), paint);
+            if (recycleSource) {
+                source.recycle();
+            }
+        } else {
+            // FILL
+            composed = cropAndScale(source, normalizedCrop, safeW, safeH, recycleSource);
+        }
+
+        if (composed == null) return null;
+
+        // 1. Pure-Java StackBlur (downsampled internally for speed and low peak RAM)
+        if (fx.blurRadius > 0) {
+            Bitmap blurred = stackBlurScaled(composed, fx.blurRadius, safeW, safeH);
+            if (blurred != null && blurred != composed) {
+                composed.recycle();
+                composed = blurred;
+            }
+        }
+
+        // 2. Ensure mutable ARGB_8888 canvas for color matrix, dimming, and vignette
+        boolean needsOverlay = fx.grayscale || fx.contrastPercent != ImageEffects.DEFAULT_CONTRAST
+                || fx.dimmingPercent > 0 || fx.vignettePercent > 0;
+        if (!needsOverlay) {
+            return composed;
+        }
+
+        Bitmap result = Bitmap.createBitmap(safeW, safeH, Bitmap.Config.ARGB_8888);
+        Canvas outCanvas = new Canvas(result);
+        Paint drawPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
+
+        if (fx.grayscale || fx.contrastPercent != ImageEffects.DEFAULT_CONTRAST) {
+            ColorMatrix cm = new ColorMatrix(buildColorMatrixValues(fx.contrastPercent, fx.grayscale));
+            drawPaint.setColorFilter(new ColorMatrixColorFilter(cm));
+        }
+        outCanvas.drawBitmap(composed, 0f, 0f, drawPaint);
+        composed.recycle();
+
+        if (fx.dimmingPercent > 0) {
+            outCanvas.drawColor(Color.argb(computeDimmingAlpha(fx.dimmingPercent), 0, 0, 0));
+        }
+
+        if (fx.vignettePercent > 0) {
+            drawVignette(outCanvas, safeW, safeH, fx.vignettePercent);
+        }
+
+        return result;
+    }
+
+    public static void drawVignette(Canvas canvas, float width, float height, int vignettePercent) {
+        int clamped = clampInt(vignettePercent, ImageEffects.MIN_VIGNETTE, ImageEffects.MAX_VIGNETTE);
+        if (clamped <= 0 || width <= 0f || height <= 0f) return;
+        float cx = width / 2f;
+        float cy = height / 2f;
+        float radius = (float) Math.hypot(cx, cy);
+        int edgeAlpha = Math.round(clamped * 2.15f);
+        RadialGradient gradient = new RadialGradient(
+                cx, cy, Math.max(1f, radius),
+                new int[]{Color.TRANSPARENT, Color.TRANSPARENT, Color.argb(edgeAlpha, 0, 0, 0)},
+                new float[]{0f, 0.45f, 1f},
+                Shader.TileMode.CLAMP
+        );
+        Paint vignettePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        vignettePaint.setShader(gradient);
+        canvas.drawRect(0f, 0f, width, height, vignettePaint);
+    }
+
+    /**
+     * Applies pure-Java StackBlur on a downsampled copy (max 720px longest side) then smoothly
+     * draws back to (targetWidth x targetHeight), preventing OOM and keeping blur fast on all APIs.
+     */
+    public static Bitmap stackBlurScaled(Bitmap source, int radius, int targetWidth, int targetHeight) {
+        if (source == null || source.isRecycled()) return null;
+        int clampedRadius = clampInt(radius, 0, ImageEffects.MAX_BLUR);
+        if (clampedRadius <= 0) return source;
+
+        final int maxBlurSide = 720;
+        int srcW = source.getWidth();
+        int srcH = source.getHeight();
+        Bitmap work = source;
+        boolean createdWork = false;
+
+        if (Math.max(srcW, srcH) > maxBlurSide) {
+            int[] down = computeDownsampledDimensions(srcW, srcH, maxBlurSide, maxBlurSide);
+            work = Bitmap.createScaledBitmap(source, down[0], down[1], true);
+            createdWork = (work != source);
+        }
+
+        Bitmap blurredWork = stackBlur(work, clampedRadius);
+        if (createdWork && work != blurredWork && !work.isRecycled()) {
+            work.recycle();
+        }
+        if (blurredWork == null) return source;
+
+        if (blurredWork.getWidth() == targetWidth && blurredWork.getHeight() == targetHeight) {
+            return blurredWork;
+        }
+        Bitmap upscaled = Bitmap.createScaledBitmap(blurredWork, targetWidth, targetHeight, true);
+        if (upscaled != blurredWork && !blurredWork.isRecycled()) {
+            blurredWork.recycle();
+        }
+        return upscaled;
+    }
+
+    /**
+     * Pure-Java StackBlur (Mario Klingemann algorithm) — zero RenderScript, works identically on API 26–36.
+     */
+    public static Bitmap stackBlur(Bitmap source, int radius) {
+        if (source == null || source.isRecycled()) return null;
+        int r = clampInt(radius, 0, ImageEffects.MAX_BLUR);
+        if (r < 1) return source;
+
+        int w = source.getWidth();
+        int h = source.getHeight();
+        if (w <= 1 || h <= 1) return source;
+
+        int[] pix = new int[w * h];
+        source.getPixels(pix, 0, w, 0, 0, w, h);
+        stackBlurPixels(pix, w, h, r);
+
+        Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        out.setPixels(pix, 0, w, 0, 0, w, h);
+        return out;
+    }
+
+    /**
+     * Pure JVM-testable in-place StackBlur kernel operating on an ARGB pixel array.
+     */
+    public static void stackBlurPixels(int[] pix, int w, int h, int radius) {
+        if (pix == null || w <= 1 || h <= 1 || radius < 1 || pix.length < w * h) {
+            return;
+        }
+        int wm = w - 1;
+        int hm = h - 1;
+        int wh = w * h;
+        int div = radius + radius + 1;
+
+        int[] r = new int[wh];
+        int[] g = new int[wh];
+        int[] b = new int[wh];
+        int rsum, gsum, bsum, x, y, i, p, yp, yi, yw;
+        int[] vmin = new int[Math.max(w, h)];
+
+        int divsum = (div + 1) >> 1;
+        divsum *= divsum;
+        int[] dv = new int[256 * divsum];
+        for (i = 0; i < 256 * divsum; i++) {
+            dv[i] = (i / divsum);
+        }
+
+        yw = yi = 0;
+        int[][] stack = new int[div][3];
+        int stackpointer;
+        int stackstart;
+        int[] sir;
+        int rbs;
+        int r1 = radius + 1;
+        int routsum, goutsum, boutsum;
+        int rinsum, ginsum, binsum;
+
+        for (y = 0; y < h; y++) {
+            rinsum = ginsum = binsum = routsum = goutsum = boutsum = rsum = gsum = bsum = 0;
+            for (i = -radius; i <= radius; i++) {
+                p = pix[yi + Math.min(wm, Math.max(i, 0))];
+                sir = stack[i + radius];
+                sir[0] = (p & 0xff0000) >> 16;
+                sir[1] = (p & 0x00ff00) >> 8;
+                sir[2] = (p & 0x0000ff);
+                rbs = r1 - Math.abs(i);
+                rsum += sir[0] * rbs;
+                gsum += sir[1] * rbs;
+                bsum += sir[2] * rbs;
+                if (i > 0) {
+                    rinsum += sir[0];
+                    ginsum += sir[1];
+                    binsum += sir[2];
+                } else {
+                    routsum += sir[0];
+                    goutsum += sir[1];
+                    boutsum += sir[2];
+                }
+            }
+            stackpointer = radius;
+
+            for (x = 0; x < w; x++) {
+                r[yi] = dv[rsum];
+                g[yi] = dv[gsum];
+                b[yi] = dv[bsum];
+
+                rsum -= routsum;
+                gsum -= goutsum;
+                bsum -= boutsum;
+
+                stackstart = stackpointer - radius + div;
+                sir = stack[stackstart % div];
+
+                routsum -= sir[0];
+                goutsum -= sir[1];
+                boutsum -= sir[2];
+
+                if (y == 0) {
+                    vmin[x] = Math.min(x + radius + 1, wm);
+                }
+                p = pix[yw + vmin[x]];
+
+                sir[0] = (p & 0xff0000) >> 16;
+                sir[1] = (p & 0x00ff00) >> 8;
+                sir[2] = (p & 0x0000ff);
+
+                rinsum += sir[0];
+                ginsum += sir[1];
+                binsum += sir[2];
+
+                rsum += rinsum;
+                gsum += ginsum;
+                bsum += binsum;
+
+                stackpointer = (stackpointer + 1) % div;
+                sir = stack[(stackpointer) % div];
+
+                routsum += sir[0];
+                goutsum += sir[1];
+                boutsum += sir[2];
+
+                rinsum -= sir[0];
+                ginsum -= sir[1];
+                binsum -= sir[2];
+
+                yi++;
+            }
+            yw += w;
+        }
+
+        for (x = 0; x < w; x++) {
+            rinsum = ginsum = binsum = routsum = goutsum = boutsum = rsum = gsum = bsum = 0;
+            yp = -radius * w;
+            for (i = -radius; i <= radius; i++) {
+                yi = Math.max(0, yp) + x;
+                sir = stack[i + radius];
+                sir[0] = r[yi];
+                sir[1] = g[yi];
+                sir[2] = b[yi];
+                rbs = r1 - Math.abs(i);
+                rsum += r[yi] * rbs;
+                gsum += g[yi] * rbs;
+                bsum += b[yi] * rbs;
+                if (i > 0) {
+                    rinsum += sir[0];
+                    ginsum += sir[1];
+                    binsum += sir[2];
+                } else {
+                    routsum += sir[0];
+                    goutsum += sir[1];
+                    boutsum += sir[2];
+                }
+                if (i < hm) {
+                    yp += w;
+                }
+            }
+            yi = x;
+            stackpointer = radius;
+            for (y = 0; y < h; y++) {
+                pix[yi] = (0xff000000 & pix[yi]) | (dv[rsum] << 16) | (dv[gsum] << 8) | dv[bsum];
+
+                rsum -= routsum;
+                gsum -= goutsum;
+                bsum -= boutsum;
+
+                stackstart = stackpointer - radius + div;
+                sir = stack[stackstart % div];
+
+                routsum -= sir[0];
+                goutsum -= sir[1];
+                boutsum -= sir[2];
+
+                if (x == 0) {
+                    vmin[y] = Math.min(y + r1, hm) * w;
+                }
+                p = x + vmin[y];
+
+                sir[0] = r[p];
+                sir[1] = g[p];
+                sir[2] = b[p];
+
+                rinsum += sir[0];
+                ginsum += sir[1];
+                binsum += sir[2];
+
+                rsum += rinsum;
+                gsum += ginsum;
+                bsum += binsum;
+
+                stackpointer = (stackpointer + 1) % div;
+                sir = stack[stackpointer];
+
+                routsum += sir[0];
+                goutsum += sir[1];
+                boutsum += sir[2];
+
+                rinsum -= sir[0];
+                ginsum -= sir[1];
+                binsum -= sir[2];
+
+                yi += w;
+            }
         }
     }
 }

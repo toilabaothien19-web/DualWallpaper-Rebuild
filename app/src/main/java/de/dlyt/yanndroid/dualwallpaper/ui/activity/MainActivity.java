@@ -2,14 +2,25 @@ package de.dlyt.yanndroid.dualwallpaper.ui.activity;
 
 import static de.dlyt.yanndroid.dualwallpaper.utils.WallpaperUtil.WallpaperType;
 
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.RectF;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.ext.SdkExtensions;
+import android.provider.MediaStore;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContract;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
@@ -24,6 +35,7 @@ import de.dlyt.yanndroid.dualwallpaper.ui.adapter.ViewPagerAdapter;
 import de.dlyt.yanndroid.dualwallpaper.ui.dialog.UpdateDialog;
 import de.dlyt.yanndroid.dualwallpaper.ui.fragment.PreferencesFragment;
 import de.dlyt.yanndroid.dualwallpaper.utils.BitmapUtil;
+import de.dlyt.yanndroid.dualwallpaper.utils.BitmapUtil.ImageEffects;
 import de.dlyt.yanndroid.dualwallpaper.utils.GitHubUpdater;
 import de.dlyt.yanndroid.dualwallpaper.utils.TriggerUtil;
 import de.dlyt.yanndroid.dualwallpaper.utils.UiUtil;
@@ -33,10 +45,8 @@ import dev.oneuiproject.oneui.utils.ActivityUtils;
 
 public class MainActivity extends AppCompatActivity {
 
-    public static final int PICKER_REQUEST_CODE = 5000;
-    public static final int CROP_REQUEST_CODE = 5100;
-
     private static final String TAG_PREFERENCES_FRAGMENT = "preferences_fragment";
+    private static final String STATE_PENDING_PICKER_TYPE = "state_pending_picker_type";
     private static boolean sPromptedUpdateThisSession = false;
 
     private WallpaperUtil mWallpaperUtil;
@@ -44,6 +54,27 @@ public class MainActivity extends AppCompatActivity {
     private ToolbarLayout mToolbarLayout;
     private GitHubUpdater mGitHubUpdater;
     private boolean mHasUpdateBadge = false;
+    private int mPendingPickerTypeIndex = -1;
+
+    private final ActivityResultLauncher<Void> mPhotoPickerLauncher =
+            registerForActivityResult(new PickVisualMediaContract(), this::onPhotoPicked);
+
+    private final ActivityResultLauncher<Intent> mFallbackPickerLauncher =
+            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
+                    onPhotoPicked(result.getData().getData());
+                } else {
+                    mPendingPickerTypeIndex = -1;
+                }
+            });
+
+    private final ActivityResultLauncher<Intent> mCropLauncher =
+            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null) {
+                    return;
+                }
+                handleCropResult(result.getData());
+            });
 
     public WallpaperUtil getWallpaperUtil() {
         if (mWallpaperUtil == null) {
@@ -62,6 +93,10 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (savedInstanceState != null) {
+            mPendingPickerTypeIndex = savedInstanceState.getInt(STATE_PENDING_PICKER_TYPE, -1);
+        }
+
         setContentView(R.layout.activity_main);
         mWallpaperUtil = getWallpaperUtil();
         mAdapter = getPagerAdapter();
@@ -91,6 +126,12 @@ public class MainActivity extends AppCompatActivity {
 
         handleIncomingIntent(getIntent());
         checkUpdatesInBackground();
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt(STATE_PENDING_PICKER_TYPE, mPendingPickerTypeIndex);
     }
 
     @Override
@@ -166,6 +207,8 @@ public class MainActivity extends AppCompatActivity {
         String action = intent.getAction();
         if (Intent.ACTION_ATTACH_DATA.equals(action) || Intent.ACTION_SEND.equals(action)) {
             Uri imageUri = extractImageUri(intent);
+            // Clear action so configuration changes (e.g. rotation) do not re-trigger the dialog.
+            intent.setAction(null);
             if (imageUri != null) {
                 handleSetWallpaperUri(imageUri);
             }
@@ -177,6 +220,12 @@ public class MainActivity extends AppCompatActivity {
         Uri uri = intent.getData();
         if (uri == null && Intent.ACTION_SEND.equals(intent.getAction())) {
             uri = WallpaperUtil.getUriExtra(intent, Intent.EXTRA_STREAM);
+        }
+        if (uri == null) {
+            ClipData clipData = intent.getClipData();
+            if (clipData != null && clipData.getItemCount() > 0) {
+                uri = clipData.getItemAt(0).getUri();
+            }
         }
         return uri;
     }
@@ -203,47 +252,73 @@ public class MainActivity extends AppCompatActivity {
         dialog.show();
     }
 
-    public void launchCropActivity(@NonNull Uri imageUri, @NonNull WallpaperType type) {
-        Intent cropIntent = CropWallpaperActivity.createIntent(this, imageUri, type);
-        startActivityForResult(cropIntent, CROP_REQUEST_CODE);
+    /**
+     * Launches the Android Photo Picker (zero storage permissions required), with automatic
+     * fallback to ACTION_OPEN_DOCUMENT / ACTION_GET_CONTENT on devices without Photo Picker.
+     */
+    public void launchPhotoPicker(@NonNull WallpaperType type) {
+        mPendingPickerTypeIndex = type.index;
+        try {
+            mPhotoPickerLauncher.launch(null);
+        } catch (ActivityNotFoundException | SecurityException e) {
+            Intent fallback = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            fallback.addCategory(Intent.CATEGORY_OPENABLE);
+            fallback.setType("image/*");
+            try {
+                mFallbackPickerLauncher.launch(fallback);
+            } catch (ActivityNotFoundException | SecurityException ex) {
+                Intent getContent = new Intent(Intent.ACTION_GET_CONTENT);
+                getContent.setType("image/*");
+                try {
+                    mFallbackPickerLauncher.launch(getContent);
+                } catch (ActivityNotFoundException | SecurityException finalEx) {
+                    mPendingPickerTypeIndex = -1;
+                    Toast.makeText(this, R.string.error_saving_wallpaper, Toast.LENGTH_SHORT).show();
+                }
+            }
+        }
     }
 
-    @Override
-    @SuppressWarnings("deprecation")
-    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (resultCode != RESULT_OK || data == null) {
+    private void onPhotoPicked(@Nullable Uri pickedUri) {
+        int typeIndex = mPendingPickerTypeIndex;
+        mPendingPickerTypeIndex = -1;
+        WallpaperType[] allTypes = WallpaperType.values();
+        if (pickedUri == null || typeIndex < 0 || typeIndex >= allTypes.length) {
             return;
         }
-
-        WallpaperType[] allTypes = WallpaperType.values();
-        if (requestCode >= PICKER_REQUEST_CODE && requestCode < PICKER_REQUEST_CODE + allTypes.length) {
-            WallpaperType type = allTypes[requestCode - PICKER_REQUEST_CODE];
-            Uri pickedUri = data.getData();
-            if (pickedUri != null) {
-                launchCropActivity(pickedUri, type);
-            } else {
-                Toast.makeText(this, R.string.error_saving_wallpaper, Toast.LENGTH_SHORT).show();
-            }
-        } else if (requestCode == CROP_REQUEST_CODE) {
-            Uri imageUri = WallpaperUtil.getUriExtra(data, CropWallpaperActivity.EXTRA_IMAGE_URI);
-            int typeIndex = data.getIntExtra(CropWallpaperActivity.EXTRA_WALLPAPER_TYPE, -1);
-            if (imageUri != null && typeIndex >= 0 && typeIndex < allTypes.length) {
-                RectF cropRect = new RectF(
-                        data.getFloatExtra(CropWallpaperActivity.RESULT_CROP_LEFT, 0f),
-                        data.getFloatExtra(CropWallpaperActivity.RESULT_CROP_TOP, 0f),
-                        data.getFloatExtra(CropWallpaperActivity.RESULT_CROP_RIGHT, 1f),
-                        data.getFloatExtra(CropWallpaperActivity.RESULT_CROP_BOTTOM, 1f)
-                );
-                saveWallpaperFromUri(imageUri, allTypes[typeIndex], cropRect);
-            } else {
-                Toast.makeText(this, R.string.error_saving_wallpaper, Toast.LENGTH_SHORT).show();
-            }
-        }
+        launchCropActivity(pickedUri, allTypes[typeIndex]);
     }
 
-    private void saveWallpaperFromUri(@NonNull Uri imageUri, @NonNull WallpaperType type, @Nullable RectF cropRect) {
-        mWallpaperUtil.saveFromUri(imageUri, type, cropRect, new WallpaperUtil.SaveCallback() {
+    public void launchCropActivity(@NonNull Uri imageUri, @NonNull WallpaperType type) {
+        Intent cropIntent = CropWallpaperActivity.createIntent(this, imageUri, type);
+        mCropLauncher.launch(cropIntent);
+    }
+
+    public void launchCropFromFile(@NonNull String sourceFilePath, @NonNull WallpaperType type, boolean openEffects) {
+        Intent cropIntent = CropWallpaperActivity.createFromFileIntent(this, sourceFilePath, type, openEffects);
+        mCropLauncher.launch(cropIntent);
+    }
+
+    private void handleCropResult(@NonNull Intent data) {
+        WallpaperType[] allTypes = WallpaperType.values();
+        int typeIndex = data.getIntExtra(CropWallpaperActivity.EXTRA_WALLPAPER_TYPE, -1);
+        if (typeIndex < 0 || typeIndex >= allTypes.length) {
+            Toast.makeText(this, R.string.error_saving_wallpaper, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        WallpaperType targetType = allTypes[typeIndex];
+        RectF cropRect = new RectF(
+                data.getFloatExtra(CropWallpaperActivity.RESULT_CROP_LEFT, 0f),
+                data.getFloatExtra(CropWallpaperActivity.RESULT_CROP_TOP, 0f),
+                data.getFloatExtra(CropWallpaperActivity.RESULT_CROP_RIGHT, 1f),
+                data.getFloatExtra(CropWallpaperActivity.RESULT_CROP_BOTTOM, 1f)
+        );
+        ImageEffects effects = CropWallpaperActivity.extractEffectsFromResult(data);
+
+        Uri imageUri = WallpaperUtil.getUriExtra(data, CropWallpaperActivity.EXTRA_IMAGE_URI);
+        String sourceFilePath = data.getStringExtra(CropWallpaperActivity.EXTRA_SOURCE_FILE_PATH);
+
+        WallpaperUtil.SaveCallback callback = new WallpaperUtil.SaveCallback() {
             @Override
             public void onSuccess(WallpaperType savedType) {
                 if (!isFinishing() && !isDestroyed()) {
@@ -260,7 +335,15 @@ public class MainActivity extends AppCompatActivity {
                     Toast.makeText(MainActivity.this, msgRes, Toast.LENGTH_SHORT).show();
                 }
             }
-        });
+        };
+
+        if (imageUri != null) {
+            mWallpaperUtil.saveFromUri(imageUri, targetType, cropRect, effects, callback);
+        } else if (sourceFilePath != null && !sourceFilePath.isEmpty()) {
+            mWallpaperUtil.saveFromFile(sourceFilePath, targetType, cropRect, effects, callback);
+        } else {
+            Toast.makeText(this, R.string.error_saving_wallpaper, Toast.LENGTH_SHORT).show();
+        }
     }
 
     @Override
@@ -280,5 +363,53 @@ public class MainActivity extends AppCompatActivity {
             return true;
         }
         return super.onOptionsItemSelected(item);
+    }
+
+    /**
+     * Pure-Java ActivityResultContract matching Jetpack's PickVisualMedia (ImageOnly) behavior
+     * without introducing AndroidX Activity 1.6+ / Kotlin conflicts with One UI SESL 1.2.6.
+     */
+    private static class PickVisualMediaContract extends ActivityResultContract<Void, Uri> {
+
+        private static boolean isSystemPhotoPickerAvailable() {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                return true;
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                return SdkExtensions.getExtensionVersion(Build.VERSION_CODES.R) >= 2;
+            }
+            return false;
+        }
+
+        @SuppressLint("InlinedApi")
+        @NonNull
+        @Override
+        public Intent createIntent(@NonNull Context context, Void input) {
+            if (isSystemPhotoPickerAvailable()) {
+                Intent intent = new Intent(MediaStore.ACTION_PICK_IMAGES);
+                intent.setType("image/*");
+                return intent;
+            }
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("image/*");
+            return intent;
+        }
+
+        @Nullable
+        @Override
+        public Uri parseResult(int resultCode, @Nullable Intent intent) {
+            if (resultCode != Activity.RESULT_OK || intent == null) {
+                return null;
+            }
+            Uri uri = intent.getData();
+            if (uri == null) {
+                ClipData clipData = intent.getClipData();
+                if (clipData != null && clipData.getItemCount() > 0) {
+                    uri = clipData.getItemAt(0).getUri();
+                }
+            }
+            return uri;
+        }
     }
 }

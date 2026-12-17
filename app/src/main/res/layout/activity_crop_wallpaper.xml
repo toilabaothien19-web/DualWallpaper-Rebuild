@@ -35,6 +35,234 @@
                 android:visibility="gone" />
         </FrameLayout>
 
+        <!-- Mode, Overlay & Effects toolbar strip -->
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/oui_round_and_bgcolor"
+            android:fillViewport="false"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="8dp"
+                android:paddingTop="4dp">
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/crop_btn_scale_fill"
+                    style="?android:attr/borderlessButtonStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="44dp"
+                    android:minWidth="56dp"
+                    android:paddingHorizontal="10dp"
+                    android:text="@string/crop_scale_fill"
+                    android:textAllCaps="false"
+                    android:textSize="13sp" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/crop_btn_scale_fit"
+                    style="?android:attr/borderlessButtonStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="44dp"
+                    android:minWidth="56dp"
+                    android:paddingHorizontal="10dp"
+                    android:text="@string/crop_scale_fit"
+                    android:textAllCaps="false"
+                    android:textSize="13sp" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/crop_btn_scale_stretch"
+                    style="?android:attr/borderlessButtonStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="44dp"
+                    android:minWidth="56dp"
+                    android:paddingHorizontal="10dp"
+                    android:text="@string/crop_scale_stretch"
+                    android:textAllCaps="false"
+                    android:textSize="13sp" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/crop_btn_fit_bg"
+                    style="?android:attr/borderlessButtonStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="44dp"
+                    android:minWidth="64dp"
+                    android:paddingHorizontal="10dp"
+                    android:text="@string/crop_fit_bg_blur"
+                    android:textAllCaps="false"
+                    android:textSize="13sp"
+                    android:visibility="gone" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/crop_btn_overlay"
+                    style="?android:attr/borderlessButtonStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="44dp"
+                    android:minWidth="64dp"
+                    android:paddingHorizontal="10dp"
+                    android:text="@string/crop_overlay_guide"
+                    android:textAllCaps="false"
+                    android:textSize="13sp" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/crop_btn_effects"
+                    style="?android:attr/borderlessButtonStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="44dp"
+                    android:minWidth="64dp"
+                    android:paddingHorizontal="10dp"
+                    android:text="@string/crop_effects"
+                    android:textAllCaps="false"
+                    android:textSize="13sp" />
+
+            </LinearLayout>
+        </HorizontalScrollView>
+
+        <!-- Collapsible Pre-render Effects Panel -->
+        <ScrollView
+            android:id="@+id/crop_effects_panel"
+            android:layout_width="match_parent"
+            android:layout_height="184dp"
+            android:background="@color/oui_background_color"
+            android:fadeScrollbars="false"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingHorizontal="18dp"
+                android:paddingVertical="10dp">
+
+                <!-- Dimming (0% - 80%) -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/effect_dimming"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/crop_value_dimming"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <SeekBar
+                    android:id="@+id/crop_seek_dimming"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:max="80"
+                    android:paddingVertical="4dp" />
+
+                <!-- Blur (0 - 25) -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/effect_blur"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/crop_value_blur"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <SeekBar
+                    android:id="@+id/crop_seek_blur"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:max="25"
+                    android:paddingVertical="4dp" />
+
+                <!-- Contrast (50% - 150%, default 100% -> progress 50) -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/effect_contrast"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/crop_value_contrast"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <SeekBar
+                    android:id="@+id/crop_seek_contrast"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:max="100"
+                    android:paddingVertical="4dp"
+                    android:progress="50" />
+
+                <!-- Vignette (0% - 100%) -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/effect_vignette"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/crop_value_vignette"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <SeekBar
+                    android:id="@+id/crop_seek_vignette"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:max="100"
+                    android:paddingVertical="4dp" />
+
+                <!-- Grayscale -->
+                <CheckBox
+                    android:id="@+id/crop_check_grayscale"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:minHeight="44dp"
+                    android:text="@string/effect_grayscale"
+                    android:textSize="14sp" />
+
+            </LinearLayout>
+        </ScrollView>
+
+        <!-- Bottom Action Bar -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -42,7 +270,7 @@
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingHorizontal="16dp"
-            android:paddingVertical="12dp">
+            android:paddingVertical="8dp">
 
             <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/crop_btn_cancel"

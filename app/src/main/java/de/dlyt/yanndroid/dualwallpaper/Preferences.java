@@ -15,13 +15,25 @@ public class Preferences {
     public static final String KEY_SERVICE_MODE = "service_mode";
     public static final String KEY_SCHEDULE_START = "schedule_start";
     public static final String KEY_SCHEDULE_END = "schedule_end";
+    public static final String KEY_APPLY_HOME_ENABLED = "apply_home_enabled";
+    public static final String KEY_APPLY_LOCK_ENABLED = "apply_lock_enabled";
+    public static final String KEY_WAIT_FOR_SCREEN_OFF = "wait_for_screen_off";
+    public static final String KEY_AUTOMATION_PAUSED = "automation_paused";
 
     public static final String MODE_THEME = "0";
     public static final String MODE_TIME = "1";
 
+    public static final String STATUS_SUCCESS = "success";
+    public static final String STATUS_WAITING_SCREEN_OFF = "waiting_screen_off";
+    public static final String STATUS_PAUSED = "paused";
+    public static final String STATUS_SKIPPED = "skipped";
+    public static final String STATUS_ERROR = "error";
+
     private static final String KEY_LAST_APPLIED_PREFIX = "last_applied_stamp_";
     private static final String KEY_LAST_APPLIED_DARK_PREFIX = "last_applied_dark_";
     private static final String KEY_PENDING_APPLY = "pending_wallpaper_apply";
+    private static final String KEY_PENDING_TARGET_DARK = "pending_target_dark";
+    private static final String KEY_PENDING_TRIGGER_SOURCE = "pending_trigger_source";
     private static final String KEY_INCLUDE_PRERELEASES = "update_include_prereleases";
     private static final String KEY_LAST_UPDATE_CHECK_MS = "update_last_check_ms";
     private static final String KEY_IGNORED_UPDATE_TAG = "update_ignored_tag";
@@ -31,6 +43,10 @@ public class Preferences {
     private static final String KEY_CACHED_UPDATE_NOTES = "update_cached_notes";
     private static final String KEY_CACHED_UPDATE_PRERELEASE = "update_cached_prerelease";
     private static final String KEY_CACHED_INCLUDE_PRE = "update_cached_include_pre";
+    private static final String KEY_DIAG_LAST_TIME_MS = "diag_last_apply_time_ms";
+    private static final String KEY_DIAG_LAST_SOURCE = "diag_last_apply_source";
+    private static final String KEY_DIAG_LAST_STATUS = "diag_last_apply_status";
+    private static final String KEY_DIAG_LAST_DETAIL = "diag_last_apply_detail";
 
     private final Context mContext;
     private final SharedPreferences mSharedPreferences;
@@ -68,12 +84,89 @@ public class Preferences {
                 .apply();
     }
 
+    public boolean isApplyHomeEnabled() {
+        return mSharedPreferences.getBoolean(KEY_APPLY_HOME_ENABLED, true);
+    }
+
+    public void setApplyHomeEnabled(boolean enabled) {
+        mSharedPreferences.edit().putBoolean(KEY_APPLY_HOME_ENABLED, enabled).apply();
+    }
+
+    public boolean isApplyLockEnabled() {
+        return mSharedPreferences.getBoolean(KEY_APPLY_LOCK_ENABLED, true);
+    }
+
+    public void setApplyLockEnabled(boolean enabled) {
+        mSharedPreferences.edit().putBoolean(KEY_APPLY_LOCK_ENABLED, enabled).apply();
+    }
+
+    public boolean isWaitForScreenOff() {
+        return mSharedPreferences.getBoolean(KEY_WAIT_FOR_SCREEN_OFF, false);
+    }
+
+    public void setWaitForScreenOff(boolean enabled) {
+        mSharedPreferences.edit().putBoolean(KEY_WAIT_FOR_SCREEN_OFF, enabled).apply();
+    }
+
+    public boolean isAutomationPaused() {
+        return mSharedPreferences.getBoolean(KEY_AUTOMATION_PAUSED, false);
+    }
+
+    public void setAutomationPaused(boolean paused) {
+        mSharedPreferences.edit().putBoolean(KEY_AUTOMATION_PAUSED, paused).apply();
+    }
+
     public boolean isPendingApply() {
         return mSharedPreferences.getBoolean(KEY_PENDING_APPLY, false);
     }
 
     public void setPendingApply(boolean pending) {
-        mSharedPreferences.edit().putBoolean(KEY_PENDING_APPLY, pending).apply();
+        SharedPreferences.Editor editor = mSharedPreferences.edit().putBoolean(KEY_PENDING_APPLY, pending);
+        if (!pending) {
+            editor.remove(KEY_PENDING_TARGET_DARK).remove(KEY_PENDING_TRIGGER_SOURCE);
+        }
+        editor.apply();
+    }
+
+    public void setPendingScreenOffApply(boolean targetDark, String source) {
+        mSharedPreferences.edit()
+                .putBoolean(KEY_PENDING_APPLY, true)
+                .putInt(KEY_PENDING_TARGET_DARK, targetDark ? 1 : 0)
+                .putString(KEY_PENDING_TRIGGER_SOURCE, source != null ? source : "")
+                .apply();
+    }
+
+    public int getPendingTargetDark() {
+        return mSharedPreferences.getInt(KEY_PENDING_TARGET_DARK, -1);
+    }
+
+    public String getPendingTriggerSource() {
+        return mSharedPreferences.getString(KEY_PENDING_TRIGGER_SOURCE, "");
+    }
+
+    public void recordApplyEvent(String source, String status, String detail) {
+        mSharedPreferences.edit()
+                .putLong(KEY_DIAG_LAST_TIME_MS, System.currentTimeMillis())
+                .putString(KEY_DIAG_LAST_SOURCE, source != null ? source : "")
+                .putString(KEY_DIAG_LAST_STATUS, status != null ? status : "")
+                .putString(KEY_DIAG_LAST_DETAIL, detail != null ? detail : "")
+                .apply();
+    }
+
+    public long getLastApplyTimeMs() {
+        return mSharedPreferences.getLong(KEY_DIAG_LAST_TIME_MS, 0L);
+    }
+
+    public String getLastApplySource() {
+        return mSharedPreferences.getString(KEY_DIAG_LAST_SOURCE, "");
+    }
+
+    public String getLastApplyStatus() {
+        return mSharedPreferences.getString(KEY_DIAG_LAST_STATUS, "");
+    }
+
+    public String getLastApplyDetail() {
+        return mSharedPreferences.getString(KEY_DIAG_LAST_DETAIL, "");
     }
 
     public boolean isIncludePrereleases() {

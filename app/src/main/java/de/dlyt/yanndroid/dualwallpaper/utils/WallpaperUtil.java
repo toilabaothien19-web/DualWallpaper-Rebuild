@@ -4,14 +4,12 @@ import android.app.WallpaperManager;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.Point;
 import android.graphics.RectF;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.ParcelFileDescriptor;
 import android.util.Log;
 
 import java.io.File;
@@ -25,14 +23,16 @@ import java.util.concurrent.Executors;
 
 import de.dlyt.yanndroid.dualwallpaper.Preferences;
 import de.dlyt.yanndroid.dualwallpaper.trigger.DualWallpaperService;
+import de.dlyt.yanndroid.dualwallpaper.trigger.ScreenOffQueue;
 import de.dlyt.yanndroid.dualwallpaper.trigger.ThemeTrigger;
+import de.dlyt.yanndroid.dualwallpaper.utils.BitmapUtil.ImageEffects;
 
 public class WallpaperUtil {
 
     private static final String TAG = "WallpaperUtil";
 
     /**
-     * Single-threaded serialized executor for all wallpaper disk I/O, bitmap encoding, and
+     * Single-threaded serialized executor for all wallpaper disk I/O, bitmap pre-rendering, and
      * WallpaperManager IPC calls, preventing race conditions and main-thread blocking.
      */
     private static final ExecutorService WALLPAPER_EXECUTOR = Executors.newSingleThreadExecutor(r -> {
@@ -60,6 +60,14 @@ public class WallpaperUtil {
             this.light = light;
             this.fileName = String.format("/wallpaper_%s_%s", home ? "home" : "lock", light ? "light" : "dark");
         }
+
+        public WallpaperType oppositeTheme() {
+            if (home) {
+                return light ? HOME_DARK : HOME_LIGHT;
+            } else {
+                return light ? LOCK_DARK : LOCK_LIGHT;
+            }
+        }
     }
 
     public interface SaveCallback {
@@ -68,18 +76,33 @@ public class WallpaperUtil {
         void onError(Exception e);
     }
 
-    public static class Android13WallpaperAccessException extends SecurityException {
-        public Android13WallpaperAccessException() {
-            super("Android 13+ restricts reading the current system wallpaper.");
-        }
-    }
-
     private final Context mContext;
     private final WallpaperManager mWallpaperManager;
 
     public WallpaperUtil(Context context) {
         this.mContext = context.getApplicationContext();
         this.mWallpaperManager = WallpaperManager.getInstance(this.mContext);
+    }
+
+    /**
+     * Pure JVM-testable helper determining whether a Home or Lock screen slot may be modified.
+     */
+    public static boolean shouldApplySlot(boolean isHome, boolean applyHomeEnabled, boolean applyLockEnabled) {
+        return isHome ? applyHomeEnabled : applyLockEnabled;
+    }
+
+    /**
+     * Pure JVM-testable helper determining whether a trigger should defer until ACTION_SCREEN_OFF.
+     */
+    public static boolean shouldDeferForScreenOff(boolean waitForScreenOff, boolean isInteractive, boolean forceImmediate) {
+        return waitForScreenOff && isInteractive && !forceImmediate;
+    }
+
+    /**
+     * Pure JVM-testable helper determining whether automatic switching should be skipped while paused.
+     */
+    public static boolean shouldSkipBecausePaused(boolean automationPaused, boolean forceManual) {
+        return automationPaused && !forceManual;
     }
 
     public String getWallpaperTypePath(WallpaperType type) {
@@ -96,29 +119,72 @@ public class WallpaperUtil {
     }
 
     public void loadWallpapers(boolean darkMode) {
-        applyWallpapersAsync(darkMode, false, null);
+        applyWallpapersAsync(darkMode, false, "auto", false, null);
+    }
+
+    public void applyWallpapersAsync(boolean darkMode, boolean force, Runnable onComplete) {
+        applyWallpapersAsync(darkMode, force, "auto", false, onComplete);
     }
 
     /**
-     * Applies the appropriate Home and Lock wallpapers asynchronously on the serialized I/O thread.
-     * When DualWallpaperService is active as the system Live Wallpaper, Home Screen rendering is
-     * delegated directly to the WallpaperService Engine while Lock Screen is independently updated
-     * via WallpaperManager.FLAG_LOCK (if a Lock wallpaper is configured).
+     * Applies the appropriate Home and Lock wallpapers asynchronously on the serialized I/O thread,
+     * respecting independent Home/Lock switches, automation pause, and Wait-for-Screen-Off deferral.
      */
-    public void applyWallpapersAsync(boolean darkMode, boolean force, Runnable onComplete) {
+    public void applyWallpapersAsync(boolean darkMode, boolean force, String source,
+                                     boolean forceManual, Runnable onComplete) {
         WALLPAPER_EXECUTOR.execute(() -> {
             try {
+                Preferences prefs = new Preferences(mContext);
+                if (shouldSkipBecausePaused(prefs.isAutomationPaused(), forceManual)) {
+                    prefs.recordApplyEvent(source, Preferences.STATUS_PAUSED, "");
+                    return;
+                }
+
+                if (shouldDeferForScreenOff(prefs.isWaitForScreenOff(),
+                        DeviceUtil.isDeviceInteractive(mContext), forceManual)) {
+                    ScreenOffQueue.enqueue(mContext, darkMode, source);
+                    return;
+                }
+
+                ScreenOffQueue.cancel(mContext);
+
+                boolean homeEnabled = prefs.isApplyHomeEnabled();
+                boolean lockEnabled = prefs.isApplyLockEnabled();
+                if (!homeEnabled && !lockEnabled) {
+                    prefs.recordApplyEvent(source, Preferences.STATUS_SKIPPED, "screens_disabled");
+                    return;
+                }
+
                 boolean liveWallpaperActive = ThemeTrigger.isWallpaperServiceActive(mContext);
+                boolean anyApplied = false;
+                String lastError = null;
+
                 if (liveWallpaperActive) {
-                    DualWallpaperService.requestRefresh(mContext);
-                    WallpaperType lockType = darkMode ? WallpaperType.LOCK_DARK : WallpaperType.LOCK_LIGHT;
-                    applyStaticWallpaperIfNeeded(lockType, darkMode, force);
+                    if (shouldApplySlot(true, homeEnabled, lockEnabled)) {
+                        DualWallpaperService.requestRefresh(mContext);
+                        anyApplied = true;
+                    }
+                    if (shouldApplySlot(false, homeEnabled, lockEnabled)) {
+                        WallpaperType lockType = darkMode ? WallpaperType.LOCK_DARK : WallpaperType.LOCK_LIGHT;
+                        ApplyResult lockRes = applyStaticWallpaperIfNeeded(lockType, darkMode, force);
+                        if (lockRes.applied) anyApplied = true;
+                        if (lockRes.error != null) lastError = lockRes.error;
+                    }
                 } else {
                     for (WallpaperType wallpaperType : WallpaperType.values()) {
-                        if (wallpaperType.light != darkMode) {
-                            applyStaticWallpaperIfNeeded(wallpaperType, darkMode, force);
+                        if (wallpaperType.light != darkMode
+                                && shouldApplySlot(wallpaperType.home, homeEnabled, lockEnabled)) {
+                            ApplyResult res = applyStaticWallpaperIfNeeded(wallpaperType, darkMode, force);
+                            if (res.applied) anyApplied = true;
+                            if (res.error != null) lastError = res.error;
                         }
                     }
+                }
+
+                if (lastError != null && !anyApplied) {
+                    prefs.recordApplyEvent(source, Preferences.STATUS_ERROR, lastError);
+                } else if (anyApplied) {
+                    prefs.recordApplyEvent(source, Preferences.STATUS_SUCCESS, darkMode ? "dark" : "light");
                 }
             } finally {
                 if (onComplete != null) {
@@ -126,17 +192,35 @@ public class WallpaperUtil {
                 }
             }
         });
+    }
+
+    public void applyLockWallpaperAsync(boolean darkMode, boolean force, Runnable onComplete) {
+        applyLockWallpaperAsync(darkMode, force, "theme", false, onComplete);
     }
 
     /**
      * Updates ONLY the Lock Screen wallpaper asynchronously (used by DualWallpaperService when
-     * the Home Screen is already rendered directly on the Engine surface).
+     * the Home Screen is rendered directly on the Engine surface), strictly respecting apply_lock_enabled.
      */
-    public void applyLockWallpaperAsync(boolean darkMode, boolean force, Runnable onComplete) {
+    public void applyLockWallpaperAsync(boolean darkMode, boolean force, String source,
+                                        boolean forceManual, Runnable onComplete) {
         WALLPAPER_EXECUTOR.execute(() -> {
             try {
+                Preferences prefs = new Preferences(mContext);
+                if (shouldSkipBecausePaused(prefs.isAutomationPaused(), forceManual)) {
+                    prefs.recordApplyEvent(source, Preferences.STATUS_PAUSED, "");
+                    return;
+                }
+                if (!shouldApplySlot(false, prefs.isApplyHomeEnabled(), prefs.isApplyLockEnabled())) {
+                    return;
+                }
                 WallpaperType lockType = darkMode ? WallpaperType.LOCK_DARK : WallpaperType.LOCK_LIGHT;
-                applyStaticWallpaperIfNeeded(lockType, darkMode, force);
+                ApplyResult res = applyStaticWallpaperIfNeeded(lockType, darkMode, force);
+                if (res.error != null) {
+                    prefs.recordApplyEvent(source, Preferences.STATUS_ERROR, res.error);
+                } else if (res.applied) {
+                    prefs.recordApplyEvent(source, Preferences.STATUS_SUCCESS, darkMode ? "dark" : "light");
+                }
             } finally {
                 if (onComplete != null) {
                     onComplete.run();
@@ -145,21 +229,36 @@ public class WallpaperUtil {
         });
     }
 
-    private void applyStaticWallpaperIfNeeded(WallpaperType type, boolean darkMode, boolean force) {
+    private static class ApplyResult {
+        final boolean applied;
+        final String error;
+
+        ApplyResult(boolean applied, String error) {
+            this.applied = applied;
+            this.error = error;
+        }
+    }
+
+    private ApplyResult applyStaticWallpaperIfNeeded(WallpaperType type, boolean darkMode, boolean force) {
         File file = getWallpaperFile(type);
         if (!file.exists() || !file.isFile() || file.length() <= 0) {
-            return;
+            return new ApplyResult(false, null);
         }
 
         Preferences preferences = new Preferences(mContext);
+        if (!shouldApplySlot(type.home, preferences.isApplyHomeEnabled(), preferences.isApplyLockEnabled())) {
+            return new ApplyResult(false, null);
+        }
+
         long stamp = file.lastModified();
         if (!force && !preferences.isPendingApply() && preferences.isAlreadyApplied(type, darkMode, stamp)) {
-            return;
+            return new ApplyResult(false, null);
         }
 
         // Always apply FLAG_SYSTEM and FLAG_LOCK in separate WallpaperManager calls for OEM ROM reliability.
         int which = type.home ? WallpaperManager.FLAG_SYSTEM : WallpaperManager.FLAG_LOCK;
         boolean applied = false;
+        String errorMessage = null;
         try (InputStream inputStream = new FileInputStream(file)) {
             mWallpaperManager.setStream(inputStream, null, true, which);
             applied = true;
@@ -173,9 +272,12 @@ public class WallpaperUtil {
                 if (fallbackBitmap != null) {
                     mWallpaperManager.setBitmap(fallbackBitmap, null, true, which);
                     applied = true;
+                } else {
+                    errorMessage = "decode_failed";
                 }
             } catch (IOException | RuntimeException bitmapError) {
                 Log.e(TAG, "Fallback setBitmap also failed for " + type, bitmapError);
+                errorMessage = bitmapError.getClass().getSimpleName();
             } finally {
                 if (fallbackBitmap != null && !fallbackBitmap.isRecycled()) {
                     fallbackBitmap.recycle();
@@ -185,61 +287,12 @@ public class WallpaperUtil {
 
         if (applied) {
             preferences.markApplied(type, darkMode, stamp);
+            return new ApplyResult(true, null);
         } else {
             // Keep state un-committed so ACTION_USER_UNLOCKED or the next trigger retries safely.
             preferences.setPendingApply(true);
+            return new ApplyResult(false, errorMessage != null ? errorMessage : "apply_failed");
         }
-    }
-
-    public void saveFromCurrent(WallpaperType type, SaveCallback callback) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            postError(callback, new Android13WallpaperAccessException());
-            return;
-        }
-
-        WALLPAPER_EXECUTOR.execute(() -> {
-            try (ParcelFileDescriptor pfd = mWallpaperManager.getWallpaperFile(
-                    type.home ? WallpaperManager.FLAG_SYSTEM : WallpaperManager.FLAG_LOCK)) {
-                if (pfd == null) {
-                    throw new FileNotFoundException("Current wallpaper file descriptor is null");
-                }
-
-                Point targetSize = DeviceUtil.getPortraitDisplaySize(mContext);
-                Bitmap decoded;
-                try (InputStream in = new ParcelFileDescriptor.AutoCloseInputStream(pfd)) {
-                    decoded = BitmapFactory.decodeStream(in);
-                }
-                if (decoded == null) {
-                    throw new IOException("Failed to decode current wallpaper");
-                }
-
-                Bitmap processed = BitmapUtil.cropAndScale(decoded, null, targetSize.x, targetSize.y, true);
-                try {
-                    writeBitmapAtomically(processed, type, false);
-                } finally {
-                    if (processed != null && !processed.isRecycled()) {
-                        processed.recycle();
-                    }
-                }
-                onFileChangedInternal(type);
-                postSuccess(callback, type);
-            } catch (Exception e) {
-                Log.e(TAG, "Failed to save current wallpaper for " + type, e);
-                postError(callback, e);
-            }
-        });
-    }
-
-    public void saveFromIntent(Intent intent, WallpaperType type, SaveCallback callback) {
-        if (intent == null) {
-            postError(callback, new FileNotFoundException("Null intent"));
-            return;
-        }
-        Uri data = intent.getData();
-        if (data == null && Intent.ACTION_SEND.equals(intent.getAction())) {
-            data = getUriExtra(intent, Intent.EXTRA_STREAM);
-        }
-        saveFromUri(data, type, null, callback);
     }
 
     @SuppressWarnings("deprecation")
@@ -252,18 +305,23 @@ public class WallpaperUtil {
     }
 
     public void saveFromUri(Uri uri, WallpaperType type, RectF normalizedCrop, SaveCallback callback) {
+        saveFromUri(uri, type, normalizedCrop, ImageEffects.identity(), callback);
+    }
+
+    public void saveFromUri(Uri uri, WallpaperType type, RectF normalizedCrop,
+                            ImageEffects effects, SaveCallback callback) {
         if (uri == null) {
             postError(callback, new FileNotFoundException("Null image URI"));
             return;
         }
 
+        final ImageEffects fx = effects != null ? effects : ImageEffects.identity();
         WALLPAPER_EXECUTOR.execute(() -> {
             try {
                 Point targetSize = DeviceUtil.getPortraitDisplaySize(mContext);
-                // Decode with headroom if user zoomed into a sub-region
                 int decodeMaxW = targetSize.x;
                 int decodeMaxH = targetSize.y;
-                if (normalizedCrop != null) {
+                if (fx.scaleMode == BitmapUtil.ScaleMode.FILL && normalizedCrop != null) {
                     float cropW = Math.max(0.25f, normalizedCrop.width());
                     float cropH = Math.max(0.25f, normalizedCrop.height());
                     decodeMaxW = Math.min(targetSize.x * 3, Math.round(targetSize.x / cropW));
@@ -271,7 +329,8 @@ public class WallpaperUtil {
                 }
 
                 Bitmap oriented = BitmapUtil.decodeSampledOrientedFromUri(mContext, uri, decodeMaxW, decodeMaxH);
-                Bitmap finalBitmap = BitmapUtil.cropAndScale(oriented, normalizedCrop, targetSize.x, targetSize.y, true);
+                Bitmap finalBitmap = BitmapUtil.renderWallpaper(
+                        oriented, normalizedCrop, targetSize.x, targetSize.y, fx, true);
                 try {
                     writeBitmapAtomically(finalBitmap, type, false);
                 } finally {
@@ -283,6 +342,44 @@ public class WallpaperUtil {
                 postSuccess(callback, type);
             } catch (Exception e) {
                 Log.e(TAG, "Failed to save wallpaper from URI for " + type, e);
+                postError(callback, e);
+            }
+        });
+    }
+
+    /**
+     * Pre-renders and saves a wallpaper starting from an existing local wallpaper file
+     * (used by "Copy from Light/Dark" single-photo dimming/effects workflow).
+     */
+    public void saveFromFile(String sourcePath, WallpaperType type, RectF normalizedCrop,
+                             ImageEffects effects, SaveCallback callback) {
+        if (sourcePath == null || sourcePath.isEmpty()) {
+            postError(callback, new FileNotFoundException("Empty source file path"));
+            return;
+        }
+
+        final ImageEffects fx = effects != null ? effects : ImageEffects.identity();
+        WALLPAPER_EXECUTOR.execute(() -> {
+            try {
+                Point targetSize = DeviceUtil.getPortraitDisplaySize(mContext);
+                Bitmap source = BitmapUtil.decodeSampledFilePreservingAspect(
+                        sourcePath, targetSize.x * 2, targetSize.y * 2);
+                if (source == null) {
+                    throw new IOException("Unable to decode source wallpaper file");
+                }
+                Bitmap finalBitmap = BitmapUtil.renderWallpaper(
+                        source, normalizedCrop, targetSize.x, targetSize.y, fx, true);
+                try {
+                    writeBitmapAtomically(finalBitmap, type, false);
+                } finally {
+                    if (finalBitmap != null && !finalBitmap.isRecycled()) {
+                        finalBitmap.recycle();
+                    }
+                }
+                onFileChangedInternal(type);
+                postSuccess(callback, type);
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to save wallpaper from file for " + type, e);
                 postError(callback, e);
             }
         });
@@ -323,34 +420,6 @@ public class WallpaperUtil {
             } finally {
                 if (bitmap != null && !bitmap.isRecycled()) {
                     bitmap.recycle();
-                }
-            }
-        });
-    }
-
-    public void saveFromBitmap(Bitmap bitmap, WallpaperType type, boolean scaleToScreen, boolean png, SaveCallback callback) {
-        if (bitmap == null || bitmap.isRecycled()) {
-            postError(callback, new IllegalArgumentException("Bitmap is null or recycled"));
-            return;
-        }
-        WALLPAPER_EXECUTOR.execute(() -> {
-            Bitmap processed = null;
-            try {
-                if (scaleToScreen) {
-                    Point size = DeviceUtil.getPortraitDisplaySize(mContext);
-                    processed = BitmapUtil.cropAndScale(bitmap, null, size.x, size.y, false);
-                } else {
-                    processed = bitmap;
-                }
-                writeBitmapAtomically(processed, type, png);
-                onFileChangedInternal(type);
-                postSuccess(callback, type);
-            } catch (Exception e) {
-                Log.e(TAG, "Failed to save bitmap for " + type, e);
-                postError(callback, e);
-            } finally {
-                if (processed != null && processed != bitmap && !processed.isRecycled()) {
-                    processed.recycle();
                 }
             }
         });
@@ -397,7 +466,6 @@ public class WallpaperUtil {
         }
 
         if (!tempFile.renameTo(targetFile)) {
-            // Fallback copy-replace if renameTo fails on target filesystem
             if (targetFile.exists()) {
                 //noinspection ResultOfMethodCallIgnored
                 targetFile.delete();
@@ -413,7 +481,10 @@ public class WallpaperUtil {
     private void onFileChangedInternal(WallpaperType type) {
         Preferences preferences = new Preferences(mContext);
         preferences.clearAppliedState(type.home);
-        if (!preferences.isEnabled()) {
+        if (!preferences.isEnabled() || preferences.isAutomationPaused()) {
+            return;
+        }
+        if (!shouldApplySlot(type.home, preferences.isApplyHomeEnabled(), preferences.isApplyLockEnabled())) {
             return;
         }
 
@@ -421,8 +492,12 @@ public class WallpaperUtil {
         if (type.light != isNowDark) {
             if (type.home && ThemeTrigger.isWallpaperServiceActive(mContext)) {
                 DualWallpaperService.requestRefresh(mContext);
+                preferences.recordApplyEvent("edit", Preferences.STATUS_SUCCESS, isNowDark ? "dark" : "light");
             } else {
-                applyStaticWallpaperIfNeeded(type, isNowDark, true);
+                ApplyResult res = applyStaticWallpaperIfNeeded(type, isNowDark, true);
+                if (res.applied) {
+                    preferences.recordApplyEvent("edit", Preferences.STATUS_SUCCESS, isNowDark ? "dark" : "light");
+                }
             }
         }
     }

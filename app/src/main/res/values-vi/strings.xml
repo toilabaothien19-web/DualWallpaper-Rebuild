@@ -65,4 +65,70 @@
     <string name="update_action_now">"Tải bản cập nhật"</string>
     <string name="update_action_open_github">"Mở trên GitHub"</string>
     <string name="update_action_skip_version">"Bỏ qua phiên bản này"</string>
+
+    <string name="dialog_copy_from_light">"Sao chép từ chế độ Sáng"</string>
+    <string name="dialog_copy_from_dark">"Sao chép từ chế độ Tối"</string>
+    <string name="dialog_copy_from_home">"Sao chép từ Màn hình chính"</string>
+    <string name="preview_disabled_badge">"Đã tắt"</string>
+
+    <string name="preference_category_behavior">"Màn hình &amp; Hành vi"</string>
+    <string name="preference_apply_home_title">"Áp dụng cho Màn hình chính"</string>
+    <string name="preference_apply_home_summary">"Cập nhật hình nền Màn hình chính khi đổi giao diện hoặc theo lịch biểu."</string>
+    <string name="preference_apply_lock_title">"Áp dụng cho Màn hình khóa"</string>
+    <string name="preference_apply_lock_summary">"Cập nhật hình nền Màn hình khóa khi đổi giao diện hoặc theo lịch biểu."</string>
+    <string name="preference_wait_screen_off_title">"Đợi tắt màn hình mới đổi"</string>
+    <string name="preference_wait_screen_off_summary">"Trì hoãn áp hình nền cho đến khi tắt màn hình để tránh giật khi đang chơi game hoặc xem video."</string>
+    <string name="preference_pause_automation_title">"Tạm dừng tự động đổi"</string>
+    <string name="preference_pause_automation_summary">"Tạm dừng tự động chuyển đổi hình nền mà không làm mất cấu hình hiện tại."</string>
+    <string name="preference_diagnostics_title">"Kiểm tra hoạt động nền"</string>
+    <string name="preference_diagnostics_summary">"Kiểm tra tối ưu pin, quyền báo thức chính xác và lần đổi hình nền gần nhất."</string>
+
+    <string name="qs_tile_label">"DualWallpaper"</string>
+    <string name="qs_tile_active">"Đang hoạt động"</string>
+    <string name="qs_tile_paused">"Đang tạm dừng"</string>
+    <string name="qs_tile_disabled">"Đang tắt"</string>
+
+    <string name="crop_scale_fill">"Lấp đầy"</string>
+    <string name="crop_scale_fit">"Vừa khung"</string>
+    <string name="crop_scale_stretch">"Kéo giãn"</string>
+    <string name="crop_fit_bg_blur">"Nền: Mờ"</string>
+    <string name="crop_fit_bg_black">"Nền: Đen"</string>
+    <string name="crop_fit_bg_white">"Nền: Trắng"</string>
+    <string name="crop_overlay_guide">"Lưới căn"</string>
+    <string name="crop_overlay_lock">"Đồng hồ khóa"</string>
+    <string name="crop_overlay_home">"Lưới biểu tượng"</string>
+    <string name="crop_effects">"Hiệu ứng"</string>
+
+    <string name="effect_dimming">"Độ tối"</string>
+    <string name="effect_blur">"Độ mờ"</string>
+    <string name="effect_contrast">"Độ tương phản"</string>
+    <string name="effect_vignette">"Tối góc"</string>
+    <string name="effect_grayscale">"Trắng đen"</string>
+
+    <string name="diagnostics_summary_format">"%1$s · %2$s"</string>
+    <string name="diagnostics_dialog_message">"Pin chạy nền: %1$s\nBáo thức chính xác: %2$s\n\nLần đổi hình nền gần nhất:\n%3$s"</string>
+    <string name="diagnostics_battery_unrestricted">"Không hạn chế"</string>
+    <string name="diagnostics_battery_optimized">"Đang bị tối ưu (có thể trễ đổi nền)"</string>
+    <string name="diagnostics_alarm_granted">"Đã cấp quyền"</string>
+    <string name="diagnostics_alarm_denied">"Chưa cấp quyền (cần cho chế độ Hẹn giờ)"</string>
+    <string name="diagnostics_alarm_auto">"Hỗ trợ tự động"</string>
+    <string name="diagnostics_last_none">"Chưa có ghi nhận nào"</string>
+    <string name="diagnostics_last_value">"%1$s (%2$s)\nTrạng thái: %3$s"</string>
+    <string name="diagnostics_source_theme">"Giao diện thiết bị"</string>
+    <string name="diagnostics_source_time">"Lịch biểu"</string>
+    <string name="diagnostics_source_boot">"Khởi động máy"</string>
+    <string name="diagnostics_source_screen_off">"Khi tắt màn hình"</string>
+    <string name="diagnostics_source_tile">"Cài đặt nhanh"</string>
+    <string name="diagnostics_source_manual">"Thủ công"</string>
+    <string name="diagnostics_source_unknown">"Hệ thống"</string>
+    <string name="diagnostics_status_success">"Thành công"</string>
+    <string name="diagnostics_status_waiting_screen_off">"Đang chờ tắt màn hình"</string>
+    <string name="diagnostics_status_paused">"Đang tạm dừng"</string>
+    <string name="diagnostics_status_skipped">"Bỏ qua (đã áp dụng hoặc đã tắt)"</string>
+    <string name="diagnostics_status_error">"Thất bại"</string>
+    <string name="diagnostics_status_error_detail">"Thất bại (%1$s)"</string>
+    <string name="diagnostics_apply_now">"Áp dụng lại ngay"</string>
+    <string name="diagnostics_apply_triggered">"Đang áp dụng lại hình nền…"</string>
+    <string name="diagnostics_open_battery">"Cài đặt pin"</string>
+    <string name="diagnostics_open_alarm">"Quyền báo thức"</string>
 </resources>
