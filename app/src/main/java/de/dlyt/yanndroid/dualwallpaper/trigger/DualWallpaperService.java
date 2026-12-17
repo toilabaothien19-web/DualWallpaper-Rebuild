@@ -155,8 +155,10 @@ public class DualWallpaperService extends WallpaperService {
         sRunningInstance = new WeakReference<>(this);
         mPreferences = new Preferences(this);
         mWallpaperUtil = new WallpaperUtil(this);
-        mLastAppliedDark = ThemeTrigger.isNowDark(getResources().getConfiguration());
-        mPendingDark = mLastAppliedDark;
+        boolean currentSystemNight = ThemeTrigger.isNowDark(getResources().getConfiguration());
+        mPreferences.onSystemNightModeObserved(currentSystemNight);
+        mLastAppliedDark = currentSystemNight;
+        mPendingDark = currentSystemNight;
 
         IntentFilter filter = new IntentFilter(ACTION_INTERNAL_REFRESH);
         try {
@@ -170,10 +172,10 @@ public class DualWallpaperService extends WallpaperService {
             Log.w(TAG, "Unable to register internal refresh receiver", e);
         }
 
-        // Ensure independent Lock Screen stays synchronized with current active mode on service bind.
+        // Ensure independent Lock Screen stays synchronized with current effective mode on service bind.
         if (mPreferences.isEnabled() && !mPreferences.isAutomationPaused() && mPreferences.isApplyLockEnabled()) {
-            boolean desiredDark = mPreferences.isDesiredDarkMode(this);
-            mWallpaperUtil.applyLockWallpaperAsync(desiredDark, false, "theme", false, null);
+            boolean effectiveDark = mPreferences.getEffectiveNightMode(this);
+            mWallpaperUtil.applyLockWallpaperAsync(effectiveDark, false, "theme", false, null);
         }
     }
 
@@ -201,15 +203,15 @@ public class DualWallpaperService extends WallpaperService {
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
-        boolean newDark = ThemeTrigger.isNowDark(newConfig);
-        mPendingDark = newDark;
+        boolean newSystemDark = ThemeTrigger.isNowDark(newConfig);
+        mPendingDark = newSystemDark;
         mMainHandler.removeCallbacks(mApplyThemeChangeRunnable);
-        if (newDark == mLastAppliedDark) {
+
+        // Only clear manual_mode_override when OS Night Mode genuinely changed from last observed state
+        // (ignores rotation, fold/unfold, or Material You config events with unchanged uiMode).
+        boolean persistedChanged = mPreferences != null && mPreferences.onSystemNightModeObserved(newSystemDark);
+        if (!persistedChanged && newSystemDark == mLastAppliedDark) {
             return;
-        }
-        // A real OS theme change naturally supersedes any earlier manual Modes & Routines override.
-        if (mPreferences != null) {
-            mPreferences.clearManualDarkOverride();
         }
         mMainHandler.postDelayed(mApplyThemeChangeRunnable, CONFIG_DEBOUNCE_MS);
     }
@@ -232,13 +234,7 @@ public class DualWallpaperService extends WallpaperService {
 
     private boolean resolveActiveDarkMode() {
         if (mPreferences != null) {
-            Boolean manualOverride = mPreferences.getManualDarkOverride();
-            if (manualOverride != null) {
-                return manualOverride;
-            }
-            if (!mPreferences.changeWithTheme()) {
-                return TimeTrigger.isNowDark(mPreferences);
-            }
+            return mPreferences.getEffectiveNightMode(this);
         }
         return ThemeTrigger.isNowDark(getResources().getConfiguration());
     }

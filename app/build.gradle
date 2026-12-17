@@ -34,7 +34,6 @@ android {
         targetSdk 35
         versionCode computedVersionCode
         versionName baseVersionName
-        resValue "string", "application_id", "de.dlyt.yanndroid.dualwallpaper"
 
         if (!locales.isEmpty()) {
             resourceConfigurations += locales
@@ -88,7 +87,6 @@ android {
         }
         debug {
             applicationIdSuffix ".debug"
-            resValue "string", "application_id", "de.dlyt.yanndroid.dualwallpaper.debug"
             if (!debugVersionSuffix.isEmpty()) {
                 versionNameSuffix debugVersionSuffix
             }

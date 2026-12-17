@@ -59,7 +59,7 @@ public class BootReceiver extends BroadcastReceiver {
         if (preferences.changeWithTheme()) {
             // DualWallpaperService is automatically bound by WallpaperManagerService on boot;
             // never launch a Foreground Service from BootReceiver.
-            boolean isDark = ThemeTrigger.isNowDark(appContext);
+            boolean isDark = preferences.getEffectiveNightMode(appContext);
             if (ThemeTrigger.isWallpaperServiceActive(appContext)) {
                 if (preferences.isApplyHomeEnabled()) {
                     DualWallpaperService.requestRefresh(appContext);
@@ -70,7 +70,7 @@ public class BootReceiver extends BroadcastReceiver {
             }
         } else {
             TimeTrigger.scheduleAlarms(appContext);
-            boolean isDark = TimeTrigger.isNowDark(preferences);
+            boolean isDark = preferences.getEffectiveNightMode(appContext);
             new WallpaperUtil(appContext).applyWallpapersAsync(isDark, forceApply, "boot", false, finish);
         }
     }

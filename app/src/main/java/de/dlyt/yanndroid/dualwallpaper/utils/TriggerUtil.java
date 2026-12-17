@@ -26,28 +26,45 @@ public class TriggerUtil {
 
     /**
      * Immediately applies the active wallpaper profile (bypassing Pause and Wait-for-Screen-Off)
-     * for manual sync / diagnostics verification, clearing any earlier manual Routine override.
+     * for manual sync / diagnostics / shortcut Re-apply, clearing any earlier manual_mode_override.
      */
     public static void applyNow(Context context, String source) {
+        applyNow(context, source, null);
+    }
+
+    public static void applyNow(Context context, String source, Runnable onComplete) {
         Context appContext = context.getApplicationContext();
         Preferences preferences = new Preferences(appContext);
-        preferences.clearManualDarkOverride();
-        boolean desiredDark = preferences.isDesiredDarkMode(appContext);
-        new WallpaperUtil(appContext).applyWallpapersAsync(desiredDark, true, source, true, null);
+        boolean currentSystemNight = ThemeTrigger.isNowDark(appContext);
+        preferences.clearManualModeOverride(currentSystemNight);
+        preferences.clearAllAppliedState();
+        boolean effectiveDark = preferences.getEffectiveNightMode(appContext);
+        new WallpaperUtil(appContext).applyWallpapersAsync(effectiveDark, true, source, true, onComplete);
     }
 
     /**
-     * Immediately applies a specific Light or Dark wallpaper profile (used by Samsung Modes &
-     * Routines App Shortcuts), working seamlessly with both DualWallpaperService and static
-     * WallpaperManager without being blocked by ThemeTrigger.
+     * Immediately applies a specific Light or Dark wallpaper profile (used by App Shortcuts and
+     * Samsung Modes & Routines), persisting manual_mode_override alongside the current OS Night
+     * Mode baseline so the override holds until another shortcut is tapped or OS Night Mode actually toggles.
      */
     public static void applyForcedProfile(Context context, boolean darkMode, String source) {
+        applyForcedProfile(context, darkMode, source, null);
+    }
+
+    public static void applyForcedProfile(Context context, boolean darkMode, String source, Runnable onComplete) {
         Context appContext = context.getApplicationContext();
         Preferences preferences = new Preferences(appContext);
-        preferences.setManualDarkOverride(darkMode);
+        boolean currentSystemNight = ThemeTrigger.isNowDark(appContext);
+        preferences.setManualModeOverride(
+                darkMode ? Preferences.ManualModeOverride.DARK : Preferences.ManualModeOverride.LIGHT,
+                currentSystemNight);
         preferences.clearAllAppliedState();
-        new WallpaperUtil(appContext).applyWallpapersAsync(darkMode, true, source, true, null);
-        DualWallpaperTileService.requestUpdate(appContext);
+        new WallpaperUtil(appContext).applyWallpapersAsync(darkMode, true, source, true, () -> {
+            DualWallpaperTileService.requestUpdate(appContext);
+            if (onComplete != null) {
+                onComplete.run();
+            }
+        });
     }
 
     /**
@@ -75,7 +92,7 @@ public class TriggerUtil {
             ThemeTrigger.start(appContext);
         } else {
             TimeTrigger.scheduleAlarms(appContext);
-            boolean desiredDark = TimeTrigger.isNowDark(preferences);
+            boolean desiredDark = preferences.getEffectiveNightMode(appContext);
             new WallpaperUtil(appContext).applyWallpapersAsync(desiredDark, false, "time", false, null);
         }
         DualWallpaperTileService.requestUpdate(appContext);

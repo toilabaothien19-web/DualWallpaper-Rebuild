@@ -30,7 +30,14 @@ public class Preferences {
     public static final String STATUS_SKIPPED = "skipped";
     public static final String STATUS_ERROR = "error";
 
-    private static final String KEY_MANUAL_DARK_OVERRIDE = "manual_dark_override";
+    public enum ManualModeOverride {
+        NONE,
+        LIGHT,
+        DARK
+    }
+
+    public static final String KEY_MANUAL_MODE_OVERRIDE = "manual_mode_override";
+    private static final String KEY_LAST_OBSERVED_SYSTEM_NIGHT = "last_observed_system_night_mode";
     private static final String KEY_FOLD_COVER_W = "fold_cover_width";
     private static final String KEY_FOLD_COVER_H = "fold_cover_height";
     private static final String KEY_FOLD_MAIN_W = "fold_main_width";
@@ -60,6 +67,36 @@ public class Preferences {
     public Preferences(Context context) {
         this.mContext = context.getApplicationContext();
         this.mSharedPreferences = PreferenceManager.getDefaultSharedPreferences(this.mContext);
+    }
+
+    /**
+     * Pure JVM-testable resolver computing the effective Light/Dark target:
+     * honors manual_mode_override when set to LIGHT or DARK; otherwise follows the trigger target.
+     */
+    public static boolean resolveEffectiveNightMode(ManualModeOverride override, boolean triggerNightMode) {
+        if (override == ManualModeOverride.DARK) {
+            return true;
+        }
+        if (override == ManualModeOverride.LIGHT) {
+            return false;
+        }
+        return triggerNightMode;
+    }
+
+    /**
+     * Pure JVM-testable helper determining whether an incoming OS Night Mode event represents
+     * an actual user/system toggle (which should clear manual_mode_override) versus merely
+     * re-observing the same OS Night Mode during a redraw, rotation, or Material You event.
+     *
+     * @param lastObservedNight -1 if unknown, 0 for Light, 1 for Dark
+     * @param currentSystemNight current OS uiMode night state
+     */
+    public static boolean shouldClearManualOverrideOnSystemNight(int lastObservedNight, boolean currentSystemNight) {
+        if (lastObservedNight < 0) {
+            return false;
+        }
+        boolean wasDark = (lastObservedNight == 1);
+        return wasDark != currentSystemNight;
     }
 
     public boolean isEnabled() {
@@ -158,22 +195,71 @@ public class Preferences {
         return (w > 0 && h > 0) ? new int[]{w, h} : null;
     }
 
-    public void setManualDarkOverride(Boolean darkMode) {
-        if (darkMode == null) {
-            clearManualDarkOverride();
-        } else {
-            mSharedPreferences.edit().putInt(KEY_MANUAL_DARK_OVERRIDE, darkMode ? 1 : 0).apply();
+    public ManualModeOverride getManualModeOverride() {
+        String raw = mSharedPreferences.getString(KEY_MANUAL_MODE_OVERRIDE, ManualModeOverride.NONE.name());
+        if (ManualModeOverride.DARK.name().equals(raw)) {
+            return ManualModeOverride.DARK;
         }
+        if (ManualModeOverride.LIGHT.name().equals(raw)) {
+            return ManualModeOverride.LIGHT;
+        }
+        return ManualModeOverride.NONE;
+    }
+
+    public void setManualModeOverride(ManualModeOverride override, boolean currentSystemNightMode) {
+        ManualModeOverride safe = override != null ? override : ManualModeOverride.NONE;
+        mSharedPreferences.edit()
+                .putString(KEY_MANUAL_MODE_OVERRIDE, safe.name())
+                .putInt(KEY_LAST_OBSERVED_SYSTEM_NIGHT, currentSystemNightMode ? 1 : 0)
+                .commit();
+    }
+
+    public void clearManualModeOverride(boolean currentSystemNightMode) {
+        setManualModeOverride(ManualModeOverride.NONE, currentSystemNightMode);
     }
 
     public void clearManualDarkOverride() {
-        mSharedPreferences.edit().remove(KEY_MANUAL_DARK_OVERRIDE).apply();
+        mSharedPreferences.edit()
+                .putString(KEY_MANUAL_MODE_OVERRIDE, ManualModeOverride.NONE.name())
+                .apply();
+    }
+
+    public int getLastObservedSystemNightMode() {
+        return mSharedPreferences.getInt(KEY_LAST_OBSERVED_SYSTEM_NIGHT, -1);
+    }
+
+    public void setLastObservedSystemNightMode(boolean systemNightMode) {
+        mSharedPreferences.edit()
+                .putInt(KEY_LAST_OBSERVED_SYSTEM_NIGHT, systemNightMode ? 1 : 0)
+                .apply();
+    }
+
+    /**
+     * Reconciles a system Night Mode observation: clears manual_mode_override ONLY when the OS
+     * actually changed its Night Mode compared to last_observed_system_night_mode.
+     *
+     * @return true if the OS Night Mode genuinely changed from the previously recorded state.
+     */
+    public boolean onSystemNightModeObserved(boolean currentSystemNightMode) {
+        int last = getLastObservedSystemNightMode();
+        boolean changed = shouldClearManualOverrideOnSystemNight(last, currentSystemNightMode);
+        SharedPreferences.Editor editor = mSharedPreferences.edit()
+                .putInt(KEY_LAST_OBSERVED_SYSTEM_NIGHT, currentSystemNightMode ? 1 : 0);
+        if (changed) {
+            editor.putString(KEY_MANUAL_MODE_OVERRIDE, ManualModeOverride.NONE.name());
+        }
+        editor.apply();
+        return changed;
+    }
+
+    public boolean hasManualModeOverride() {
+        return getManualModeOverride() != ManualModeOverride.NONE;
     }
 
     public Boolean getManualDarkOverride() {
-        int val = mSharedPreferences.getInt(KEY_MANUAL_DARK_OVERRIDE, -1);
-        if (val == 1) return Boolean.TRUE;
-        if (val == 0) return Boolean.FALSE;
+        ManualModeOverride mode = getManualModeOverride();
+        if (mode == ManualModeOverride.DARK) return Boolean.TRUE;
+        if (mode == ManualModeOverride.LIGHT) return Boolean.FALSE;
         return null;
     }
 
@@ -299,18 +385,23 @@ public class Preferences {
     }
 
     /**
-     * Returns whether Dark Mode wallpaper should currently be active according to the selected trigger.
+     * Unified single source of truth for the active Light/Dark wallpaper state across
+     * DualWallpaperService, WallpaperUtil, ThemeTrigger, TimeTrigger, and App Shortcuts.
+     * Prioritizes manual_mode_override (LIGHT/DARK) when active; otherwise uses Device Theme or Schedule.
+     */
+    public boolean getEffectiveNightMode(Context context) {
+        boolean triggerDark = changeWithTheme()
+                ? ThemeTrigger.isNowDark(context.getResources().getConfiguration())
+                : TimeTrigger.isNowDark(this);
+        return resolveEffectiveNightMode(getManualModeOverride(), triggerDark);
+    }
+
+    /**
+     * Returns whether Dark Mode wallpaper should currently be active according to the selected trigger
+     * and any active manual_mode_override.
      */
     public boolean isDesiredDarkMode(Context context) {
-        Boolean manual = getManualDarkOverride();
-        if (manual != null) {
-            return manual;
-        }
-        if (changeWithTheme()) {
-            return ThemeTrigger.isNowDark(context.getResources().getConfiguration());
-        } else {
-            return TimeTrigger.isNowDark(this);
-        }
+        return getEffectiveNightMode(context);
     }
 
     /**

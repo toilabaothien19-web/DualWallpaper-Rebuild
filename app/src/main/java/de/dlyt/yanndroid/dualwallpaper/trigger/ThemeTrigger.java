@@ -25,7 +25,7 @@ public class ThemeTrigger {
         if (prefs.isAutomationPaused()) {
             return;
         }
-        boolean isDark = isNowDark(appContext);
+        boolean isDark = prefs.getEffectiveNightMode(appContext);
         if (isWallpaperServiceActive(appContext)) {
             if (prefs.isApplyHomeEnabled()) {
                 DualWallpaperService.requestRefresh(appContext);
@@ -34,7 +34,7 @@ public class ThemeTrigger {
                 new WallpaperUtil(appContext).applyLockWallpaperAsync(isDark, false, "theme", false, null);
             }
         } else {
-            // Apply static wallpapers once for the current theme until the user activates DualWallpaperService.
+            // Apply static wallpapers once for the current effective mode until DualWallpaperService is active.
             new WallpaperUtil(appContext).applyWallpapersAsync(isDark, false, "theme", false, null);
         }
     }

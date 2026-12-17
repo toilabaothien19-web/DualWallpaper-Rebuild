@@ -5,9 +5,13 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.widget.Toast;
 
 import androidx.annotation.Nullable;
+
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import de.dlyt.yanndroid.dualwallpaper.Preferences;
 import de.dlyt.yanndroid.dualwallpaper.R;
@@ -17,8 +21,10 @@ import de.dlyt.yanndroid.dualwallpaper.utils.TriggerUtil;
 /**
  * Translucent, zero-UI trampoline Activity invoked by static Android App Shortcuts
  * (launcher long-press and Samsung Modes & Routines -> "Open an app or do an app action").
- * Executes the requested wallpaper action asynchronously, updates Diagnostics & Quick Settings Tile,
- * shows a brief Toast confirmation, and finishes immediately without leaving a recents card.
+ *
+ * Waits for the background wallpaper apply + DualWallpaperService refresh to finish (with a
+ * safety timeout) before showing the confirmation Toast and calling finish(), preventing
+ * Samsung One UI battery optimization from freezing the process mid-execution.
  */
 public class ShortcutActionActivity extends Activity {
 
@@ -27,60 +33,106 @@ public class ShortcutActionActivity extends Activity {
     public static final String ACTION_TOGGLE_AUTOMATION = "de.dlyt.yanndroid.dualwallpaper.action.TOGGLE_AUTOMATION";
     public static final String ACTION_REAPPLY_CURRENT = "de.dlyt.yanndroid.dualwallpaper.action.REAPPLY_CURRENT";
 
+    private static final long FINISH_TIMEOUT_MS = 3500L;
+
+    private final Handler mMainHandler = new Handler(Looper.getMainLooper());
+    private final AtomicBoolean mCompleted = new AtomicBoolean(false);
+    private Runnable mTimeoutRunnable;
+
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         handleAction(getIntent());
-        finish();
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            //noinspection deprecation
-            overridePendingTransition(0, 0);
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (mTimeoutRunnable != null) {
+            mMainHandler.removeCallbacks(mTimeoutRunnable);
+            mTimeoutRunnable = null;
         }
+        super.onDestroy();
     }
 
     private void handleAction(@Nullable Intent intent) {
         if (intent == null || intent.getAction() == null) {
+            finishQuietly();
             return;
         }
-        String action = intent.getAction();
-        Context appContext = getApplicationContext();
+        final String action = intent.getAction();
+        final Context appContext = getApplicationContext();
 
         switch (action) {
             case ACTION_APPLY_LIGHT:
-                TriggerUtil.applyForcedProfile(appContext, false, "routine");
-                Toast.makeText(appContext, R.string.shortcut_toast_applied_light, Toast.LENGTH_SHORT).show();
+                armSafetyTimeout(appContext, R.string.shortcut_toast_applied_light);
+                TriggerUtil.applyForcedProfile(appContext, false, "routine",
+                        () -> completeWithToast(appContext, R.string.shortcut_toast_applied_light));
                 break;
 
             case ACTION_APPLY_DARK:
-                TriggerUtil.applyForcedProfile(appContext, true, "routine");
-                Toast.makeText(appContext, R.string.shortcut_toast_applied_dark, Toast.LENGTH_SHORT).show();
+                armSafetyTimeout(appContext, R.string.shortcut_toast_applied_dark);
+                TriggerUtil.applyForcedProfile(appContext, true, "routine",
+                        () -> completeWithToast(appContext, R.string.shortcut_toast_applied_dark));
                 break;
 
             case ACTION_TOGGLE_AUTOMATION: {
                 Preferences prefs = new Preferences(appContext);
                 boolean nextEnabled = !prefs.isEnabled();
                 prefs.setEnabled(nextEnabled);
+                DualWallpaperTileService.requestUpdate(appContext);
                 if (nextEnabled) {
                     TriggerUtil.ensureTriggersSynced(appContext);
-                    TriggerUtil.applyNow(appContext, "routine");
-                    Toast.makeText(appContext, R.string.shortcut_toast_automation_on, Toast.LENGTH_SHORT).show();
+                    armSafetyTimeout(appContext, R.string.shortcut_toast_automation_on);
+                    TriggerUtil.applyNow(appContext, "routine",
+                            () -> completeWithToast(appContext, R.string.shortcut_toast_automation_on));
                 } else {
                     TriggerUtil.stopAll(appContext);
                     prefs.recordApplyEvent("routine", Preferences.STATUS_PAUSED, "");
-                    Toast.makeText(appContext, R.string.shortcut_toast_automation_off, Toast.LENGTH_SHORT).show();
+                    completeWithToast(appContext, R.string.shortcut_toast_automation_off);
                 }
-                DualWallpaperTileService.requestUpdate(appContext);
                 break;
             }
 
             case ACTION_REAPPLY_CURRENT:
-                TriggerUtil.applyNow(appContext, "routine");
-                DualWallpaperTileService.requestUpdate(appContext);
-                Toast.makeText(appContext, R.string.shortcut_toast_reapplied, Toast.LENGTH_SHORT).show();
+                armSafetyTimeout(appContext, R.string.shortcut_toast_reapplied);
+                TriggerUtil.applyNow(appContext, "routine", () -> {
+                    DualWallpaperTileService.requestUpdate(appContext);
+                    completeWithToast(appContext, R.string.shortcut_toast_reapplied);
+                });
                 break;
 
             default:
+                finishQuietly();
                 break;
+        }
+    }
+
+    private void armSafetyTimeout(Context appContext, int toastRes) {
+        mTimeoutRunnable = () -> completeWithToast(appContext, toastRes);
+        mMainHandler.postDelayed(mTimeoutRunnable, FINISH_TIMEOUT_MS);
+    }
+
+    private void completeWithToast(Context appContext, int toastRes) {
+        if (!mCompleted.compareAndSet(false, true)) {
+            return;
+        }
+        mMainHandler.post(() -> {
+            if (mTimeoutRunnable != null) {
+                mMainHandler.removeCallbacks(mTimeoutRunnable);
+                mTimeoutRunnable = null;
+            }
+            Toast.makeText(appContext, toastRes, Toast.LENGTH_SHORT).show();
+            finishQuietly();
+        });
+    }
+
+    private void finishQuietly() {
+        if (!isFinishing() && !isDestroyed()) {
+            finish();
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                //noinspection deprecation
+                overridePendingTransition(0, 0);
+            }
         }
     }
 }
