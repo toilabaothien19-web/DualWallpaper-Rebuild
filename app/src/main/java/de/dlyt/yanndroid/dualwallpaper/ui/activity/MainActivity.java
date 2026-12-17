@@ -242,7 +242,7 @@ public class MainActivity extends AppCompatActivity {
 
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle(R.string.dialog_set_wallpaper_as)
-                .setNegativeButton(dev.oneuiproject.oneui.design.R.string.oui_common_cancel, null)
+                .setNegativeButton(R.string.common_cancel, null)
                 .setItems(items, (dialog1, which) -> {
                     if (which >= 0 && which < types.length) {
                         launchCropActivity(imageUri, types[which]);
@@ -314,6 +314,7 @@ public class MainActivity extends AppCompatActivity {
                 data.getFloatExtra(CropWallpaperActivity.RESULT_CROP_BOTTOM, 1f)
         );
         ImageEffects effects = CropWallpaperActivity.extractEffectsFromResult(data);
+        boolean coverDisplay = data.getBooleanExtra(CropWallpaperActivity.RESULT_COVER_DISPLAY, false);
 
         Uri imageUri = WallpaperUtil.getUriExtra(data, CropWallpaperActivity.EXTRA_IMAGE_URI);
         String sourceFilePath = data.getStringExtra(CropWallpaperActivity.EXTRA_SOURCE_FILE_PATH);
@@ -338,9 +339,9 @@ public class MainActivity extends AppCompatActivity {
         };
 
         if (imageUri != null) {
-            mWallpaperUtil.saveFromUri(imageUri, targetType, cropRect, effects, callback);
+            mWallpaperUtil.saveFromUri(imageUri, targetType, cropRect, effects, coverDisplay, callback);
         } else if (sourceFilePath != null && !sourceFilePath.isEmpty()) {
-            mWallpaperUtil.saveFromFile(sourceFilePath, targetType, cropRect, effects, callback);
+            mWallpaperUtil.saveFromFile(sourceFilePath, targetType, cropRect, effects, coverDisplay, callback);
         } else {
             Toast.makeText(this, R.string.error_saving_wallpaper, Toast.LENGTH_SHORT).show();
         }

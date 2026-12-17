@@ -1,5 +1,6 @@
 package de.dlyt.yanndroid.dualwallpaper.ui.fragment;
 
+import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
@@ -18,7 +19,11 @@ import android.util.TypedValue;
 import android.view.View;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContract;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.preference.DropDownPreference;
 import androidx.preference.Preference;
@@ -36,12 +41,14 @@ import java.util.List;
 
 import de.dlyt.yanndroid.dualwallpaper.Preferences;
 import de.dlyt.yanndroid.dualwallpaper.R;
+import de.dlyt.yanndroid.dualwallpaper.trigger.DualWallpaperService;
 import de.dlyt.yanndroid.dualwallpaper.trigger.DualWallpaperTileService;
 import de.dlyt.yanndroid.dualwallpaper.trigger.ScreenOffQueue;
 import de.dlyt.yanndroid.dualwallpaper.trigger.ThemeTrigger;
 import de.dlyt.yanndroid.dualwallpaper.trigger.TimeTrigger;
 import de.dlyt.yanndroid.dualwallpaper.ui.activity.MainActivity;
 import de.dlyt.yanndroid.dualwallpaper.ui.adapter.ViewPagerAdapter;
+import de.dlyt.yanndroid.dualwallpaper.utils.BackupManager;
 import de.dlyt.yanndroid.dualwallpaper.utils.DeviceUtil;
 import de.dlyt.yanndroid.dualwallpaper.utils.TriggerUtil;
 import de.dlyt.yanndroid.dualwallpaper.utils.WallpaperUtil;
@@ -54,6 +61,7 @@ import dev.oneuiproject.oneui.utils.PreferenceUtils;
 public class PreferencesFragment extends PreferenceFragmentCompat {
 
     private static final String SAMSUNG_WALLPAPER_SETTING_ACTION = "com.samsung.intent.action.WALLPAPER_SETTING";
+    private static final String STATE_BACKUP_INCLUDE_WALLPAPERS = "state_backup_include_wallpapers";
 
     private Context mContext;
     private Preferences mPreferences;
@@ -61,10 +69,57 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
     private ViewPagerAdapter mAdapter;
     private PreferenceRelatedCard mRelativeLinkCard;
     private SwitchBarPreference mSwitchBarPreference;
+    private DropDownPreference mModePreference;
+    private Preference mSchedulePreference;
     private Preference mLiveWallpaperStatusPreference;
     private Preference mExactAlarmStatusPreference;
+    private SwitchPreferenceCompat mApplyHomePref;
+    private SwitchPreferenceCompat mApplyLockPref;
+    private SwitchPreferenceCompat mWaitScreenOffPref;
+    private SwitchPreferenceCompat mFoldableSeparatePref;
     private Preference mDiagnosticsPreference;
     private int mLastOrientation = Configuration.ORIENTATION_UNDEFINED;
+    private boolean mPendingBackupIncludeWallpapers = true;
+
+    private final ActivityResultLauncher<String> mExportBackupLauncher =
+            registerForActivityResult(new CreateZipBackupContract(), uri -> {
+                if (uri == null || mContext == null) return;
+                Toast.makeText(mContext, R.string.backup_export_in_progress, Toast.LENGTH_SHORT).show();
+                BackupManager.exportBackupAsync(mContext, uri, mPendingBackupIncludeWallpapers,
+                        new BackupManager.ExportCallback() {
+                            @Override
+                            public void onSuccess(int exportedWallpapers) {
+                                if (!isAdded() || mContext == null) return;
+                                Toast.makeText(mContext,
+                                        mContext.getString(R.string.backup_export_success, exportedWallpapers),
+                                        Toast.LENGTH_LONG).show();
+                            }
+
+                            @Override
+                            public void onError(Exception e) {
+                                if (!isAdded() || mContext == null) return;
+                                Toast.makeText(mContext, R.string.backup_export_error, Toast.LENGTH_LONG).show();
+                            }
+                        });
+            });
+
+    private final ActivityResultLauncher<String[]> mImportBackupLauncher =
+            registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> {
+                if (uri == null || mContext == null) return;
+                BackupManager.inspectBackupAsync(mContext, uri, new BackupManager.InspectCallback() {
+                    @Override
+                    public void onSuccess(BackupManager.BackupSummary summary) {
+                        if (!isAdded() || mContext == null) return;
+                        showRestoreConfirmDialog(uri, summary);
+                    }
+
+                    @Override
+                    public void onError(Exception e) {
+                        if (!isAdded() || mContext == null) return;
+                        Toast.makeText(mContext, R.string.backup_import_invalid, Toast.LENGTH_LONG).show();
+                    }
+                });
+            });
 
     public void initFields(ViewPagerAdapter adapter, WallpaperUtil wallpaperUtil) {
         this.mAdapter = adapter;
@@ -94,20 +149,33 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
     }
 
     @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putBoolean(STATE_BACKUP_INCLUDE_WALLPAPERS, mPendingBackupIncludeWallpapers);
+    }
+
+    @Override
     public void onCreate(Bundle bundle) {
         super.onCreate(bundle);
+        if (bundle != null) {
+            mPendingBackupIncludeWallpapers = bundle.getBoolean(STATE_BACKUP_INCLUDE_WALLPAPERS, true);
+        }
         mLastOrientation = getResources().getConfiguration().orientation;
 
         mSwitchBarPreference = findPreference(Preferences.KEY_SERVICE_ENABLED);
         LayoutPreference previewPreference = findPreference("preview");
         mLiveWallpaperStatusPreference = findPreference("live_wallpaper_status");
-        DropDownPreference modePreference = findPreference(Preferences.KEY_SERVICE_MODE);
-        Preference schedulePreference = findPreference("schedule");
+        mModePreference = findPreference(Preferences.KEY_SERVICE_MODE);
+        mSchedulePreference = findPreference("schedule");
         mExactAlarmStatusPreference = findPreference("exact_alarm_status");
-        SwitchPreferenceCompat applyHomePref = findPreference(Preferences.KEY_APPLY_HOME_ENABLED);
-        SwitchPreferenceCompat applyLockPref = findPreference(Preferences.KEY_APPLY_LOCK_ENABLED);
-        SwitchPreferenceCompat waitScreenOffPref = findPreference(Preferences.KEY_WAIT_FOR_SCREEN_OFF);
+        mApplyHomePref = findPreference(Preferences.KEY_APPLY_HOME_ENABLED);
+        mApplyLockPref = findPreference(Preferences.KEY_APPLY_LOCK_ENABLED);
+        mWaitScreenOffPref = findPreference(Preferences.KEY_WAIT_FOR_SCREEN_OFF);
+        mFoldableSeparatePref = findPreference(Preferences.KEY_FOLDABLE_SEPARATE_DISPLAYS);
         mDiagnosticsPreference = findPreference("diagnostics");
+        Preference modesRoutinesPref = findPreference("modes_routines_guide");
+        Preference backupExportPref = findPreference("backup_export");
+        Preference backupImportPref = findPreference("backup_import");
 
         if (mSwitchBarPreference != null) {
             mSwitchBarPreference.setOnPreferenceChangeListener((preference, newValue) -> {
@@ -173,12 +241,12 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
             });
         }
 
-        if (modePreference != null) {
-            modePreference.seslSetSummaryColor(getColoredSummaryColor());
-            modePreference.setOnPreferenceChangeListener((preference, newValue) -> {
+        if (mModePreference != null) {
+            mModePreference.seslSetSummaryColor(getColoredSummaryColor());
+            mModePreference.setOnPreferenceChangeListener((preference, newValue) -> {
                 boolean isThemeMode = Preferences.MODE_THEME.equals(newValue);
-                if (schedulePreference != null) {
-                    schedulePreference.setVisible(!isThemeMode);
+                if (mSchedulePreference != null) {
+                    mSchedulePreference.setVisible(!isThemeMode);
                 }
                 if (mPreferences.isEnabled()) {
                     if (isThemeMode) {
@@ -195,17 +263,17 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
             });
         }
 
-        if (schedulePreference != null) {
-            schedulePreference.setVisible(!mPreferences.changeWithTheme());
-            schedulePreference.seslSetSummaryColor(getColoredSummaryColor());
-            schedulePreference.setSummary(getScheduleSummary(mContext, mPreferences.getScheduleStart(), mPreferences.getScheduleEnd()));
-            schedulePreference.setOnPreferenceClickListener(preference -> {
+        if (mSchedulePreference != null) {
+            mSchedulePreference.setVisible(!mPreferences.changeWithTheme());
+            mSchedulePreference.seslSetSummaryColor(getColoredSummaryColor());
+            mSchedulePreference.setSummary(getScheduleSummary(mContext, mPreferences.getScheduleStart(), mPreferences.getScheduleEnd()));
+            mSchedulePreference.setOnPreferenceClickListener(preference -> {
                 new StartEndTimePickerDialog(mContext,
                         mPreferences.getScheduleStart(),
                         mPreferences.getScheduleEnd(),
                         DateFormat.is24HourFormat(mContext),
                         (startTime, endTime) -> {
-                            schedulePreference.setSummary(getScheduleSummary(mContext, startTime, endTime));
+                            mSchedulePreference.setSummary(getScheduleSummary(mContext, startTime, endTime));
                             mPreferences.setScheduleTime(startTime, endTime);
                             if (mPreferences.isEnabled() && !mPreferences.changeWithTheme()) {
                                 TriggerUtil.startTimeTrigger(mContext);
@@ -215,8 +283,8 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
             });
         }
 
-        if (applyHomePref != null) {
-            applyHomePref.setOnPreferenceChangeListener((preference, newValue) -> {
+        if (mApplyHomePref != null) {
+            mApplyHomePref.setOnPreferenceChangeListener((preference, newValue) -> {
                 boolean enabled = Boolean.TRUE.equals(newValue);
                 mPreferences.setApplyHomeEnabled(enabled);
                 mPreferences.clearAppliedState(true);
@@ -230,8 +298,8 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
             });
         }
 
-        if (applyLockPref != null) {
-            applyLockPref.setOnPreferenceChangeListener((preference, newValue) -> {
+        if (mApplyLockPref != null) {
+            mApplyLockPref.setOnPreferenceChangeListener((preference, newValue) -> {
                 boolean enabled = Boolean.TRUE.equals(newValue);
                 mPreferences.setApplyLockEnabled(enabled);
                 mPreferences.clearAppliedState(false);
@@ -245,8 +313,8 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
             });
         }
 
-        if (waitScreenOffPref != null) {
-            waitScreenOffPref.setOnPreferenceChangeListener((preference, newValue) -> {
+        if (mWaitScreenOffPref != null) {
+            mWaitScreenOffPref.setOnPreferenceChangeListener((preference, newValue) -> {
                 boolean wait = Boolean.TRUE.equals(newValue);
                 mPreferences.setWaitForScreenOff(wait);
                 if (!wait) {
@@ -256,9 +324,49 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
             });
         }
 
+        if (mFoldableSeparatePref != null) {
+            boolean isFoldable = DeviceUtil.isFoldableDevice(mContext);
+            mFoldableSeparatePref.setVisible(isFoldable);
+            mFoldableSeparatePref.setOnPreferenceChangeListener((preference, newValue) -> {
+                boolean separate = Boolean.TRUE.equals(newValue);
+                mPreferences.setFoldableSeparateDisplays(separate);
+                DualWallpaperService.requestRefresh(mContext);
+                return true;
+            });
+        }
+
         if (mDiagnosticsPreference != null) {
             mDiagnosticsPreference.setOnPreferenceClickListener(preference -> {
                 showDiagnosticsDialog();
+                return true;
+            });
+        }
+
+        if (modesRoutinesPref != null) {
+            modesRoutinesPref.setOnPreferenceClickListener(preference -> {
+                showModesRoutinesGuideDialog();
+                return true;
+            });
+        }
+
+        if (backupExportPref != null) {
+            backupExportPref.setOnPreferenceClickListener(preference -> {
+                showExportBackupOptionsDialog();
+                return true;
+            });
+        }
+
+        if (backupImportPref != null) {
+            backupImportPref.setOnPreferenceClickListener(preference -> {
+                try {
+                    mImportBackupLauncher.launch(new String[]{
+                            "application/zip",
+                            "application/x-zip-compressed",
+                            "application/octet-stream"
+                    });
+                } catch (ActivityNotFoundException | SecurityException e) {
+                    Toast.makeText(mContext, R.string.backup_picker_unavailable, Toast.LENGTH_SHORT).show();
+                }
                 return true;
             });
         }
@@ -286,12 +394,7 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
     @Override
     public void onResume() {
         super.onResume();
-        // Sync master switch in case user toggled via Quick Settings Tile while in background
-        if (mSwitchBarPreference != null) {
-            mSwitchBarPreference.setChecked(mPreferences.isEnabled());
-        }
-        updateStatusPreferences(mPreferences.isEnabled(), mPreferences.changeWithTheme());
-        updateDiagnosticsSummary();
+        syncUiFromPreferences();
         if (mPreferences.isEnabled()) {
             if (mPreferences.changeWithTheme() && TriggerUtil.isLiveWallpaperActive(mContext)) {
                 TriggerUtil.startThemeTrigger(mContext);
@@ -300,6 +403,105 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
             }
         }
         setRelativeLinkCard();
+    }
+
+    private void syncUiFromPreferences() {
+        if (mSwitchBarPreference != null) {
+            mSwitchBarPreference.setChecked(mPreferences.isEnabled());
+        }
+        if (mModePreference != null) {
+            mModePreference.setValue(mPreferences.getServiceMode());
+        }
+        if (mSchedulePreference != null) {
+            mSchedulePreference.setVisible(!mPreferences.changeWithTheme());
+            mSchedulePreference.setSummary(getScheduleSummary(
+                    mContext, mPreferences.getScheduleStart(), mPreferences.getScheduleEnd()));
+        }
+        if (mApplyHomePref != null) {
+            mApplyHomePref.setChecked(mPreferences.isApplyHomeEnabled());
+        }
+        if (mApplyLockPref != null) {
+            mApplyLockPref.setChecked(mPreferences.isApplyLockEnabled());
+        }
+        if (mWaitScreenOffPref != null) {
+            mWaitScreenOffPref.setChecked(mPreferences.isWaitForScreenOff());
+        }
+        if (mFoldableSeparatePref != null && mFoldableSeparatePref.isVisible()) {
+            mFoldableSeparatePref.setChecked(mPreferences.isFoldableSeparateDisplays());
+        }
+        updateStatusPreferences(mPreferences.isEnabled(), mPreferences.changeWithTheme());
+        updateDiagnosticsSummary();
+    }
+
+    private void showModesRoutinesGuideDialog() {
+        if (mContext == null) return;
+        new AlertDialog.Builder(mContext)
+                .setTitle(R.string.preference_modes_routines_title)
+                .setMessage(R.string.modes_routines_guide_message)
+                .setPositiveButton(R.string.diagnostics_close, null)
+                .show();
+    }
+
+    private void showExportBackupOptionsDialog() {
+        if (mContext == null) return;
+        final boolean[] includeImages = new boolean[]{true};
+        new AlertDialog.Builder(mContext)
+                .setTitle(R.string.preference_backup_export_title)
+                .setMultiChoiceItems(
+                        new CharSequence[]{mContext.getString(R.string.backup_include_wallpapers)},
+                        includeImages,
+                        (dialog, which, isChecked) -> includeImages[0] = isChecked)
+                .setPositiveButton(R.string.backup_action_export, (dialog, which) -> {
+                    mPendingBackupIncludeWallpapers = includeImages[0];
+                    String fileName = BackupManager.buildDefaultBackupFileName(System.currentTimeMillis());
+                    try {
+                        mExportBackupLauncher.launch(fileName);
+                    } catch (ActivityNotFoundException | SecurityException e) {
+                        Toast.makeText(mContext, R.string.backup_picker_unavailable, Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton(R.string.common_cancel, null)
+                .show();
+    }
+
+    private void showRestoreConfirmDialog(@NonNull Uri uri, @NonNull BackupManager.BackupSummary summary) {
+        if (mContext == null) return;
+        String dateText = summary.payload.exportedAtMs > 0L
+                ? formatTimestamp(summary.payload.exportedAtMs)
+                : mContext.getString(R.string.diagnostics_last_none);
+        String versionText = summary.payload.appVersion.isEmpty() ? "-" : summary.payload.appVersion;
+        String imagesText = summary.detectedWallpaperCount > 0
+                ? mContext.getString(R.string.backup_images_included, summary.detectedWallpaperCount)
+                : mContext.getString(R.string.backup_images_not_included);
+
+        String message = mContext.getString(R.string.backup_restore_confirm_message, dateText, versionText, imagesText);
+        new AlertDialog.Builder(mContext)
+                .setTitle(R.string.backup_restore_confirm_title)
+                .setMessage(message)
+                .setPositiveButton(R.string.backup_action_restore, (dialog, which) -> {
+                    Toast.makeText(mContext, R.string.backup_import_in_progress, Toast.LENGTH_SHORT).show();
+                    BackupManager.importBackupAsync(mContext, uri, new BackupManager.RestoreCallback() {
+                        @Override
+                        public void onSuccess(int restoredWallpapers) {
+                            if (!isAdded() || mContext == null) return;
+                            syncUiFromPreferences();
+                            if (mAdapter != null) {
+                                mAdapter.notifyDataSetChanged();
+                            }
+                            Toast.makeText(mContext,
+                                    mContext.getString(R.string.backup_import_success, restoredWallpapers),
+                                    Toast.LENGTH_LONG).show();
+                        }
+
+                        @Override
+                        public void onError(Exception e) {
+                            if (!isAdded() || mContext == null) return;
+                            Toast.makeText(mContext, R.string.backup_import_invalid, Toast.LENGTH_LONG).show();
+                        }
+                    });
+                })
+                .setNegativeButton(R.string.common_cancel, null)
+                .show();
     }
 
     private void updateStatusPreferences(boolean enabled, boolean isThemeMode) {
@@ -405,6 +607,8 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
                 return mContext.getString(R.string.diagnostics_source_screen_off);
             case "tile":
                 return mContext.getString(R.string.diagnostics_source_tile);
+            case "routine":
+                return mContext.getString(R.string.diagnostics_source_routine);
             case "manual":
             case "wallpaper_edit":
                 return mContext.getString(R.string.diagnostics_source_manual);
@@ -458,11 +662,6 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
         safeStartActivityWithFallbacks(candidates.toArray(new Intent[0]));
     }
 
-    /**
-     * Checks whether Samsung's Wallpaper & Style action resolves to an enabled, exported,
-     * permission-free Activity. On One UI 7/8+ where Samsung locks this behind a system permission,
-     * or on non-Samsung devices, this returns false so the button is cleanly omitted.
-     */
     private boolean canOpenSamsungWallpaperAndStyle() {
         if (mContext == null) return false;
         PackageManager pm = mContext.getPackageManager();
@@ -475,10 +674,6 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
         return ai.enabled && ai.exported && ai.permission == null;
     }
 
-    /**
-     * Formats the Dark Mode schedule window using Calendar.HOUR_OF_DAY consistently so both
-     * 12-hour and 24-hour locales render AM/PM accurately.
-     */
     public static String getScheduleSummary(Context context, int startTime, int endTime) {
         int startHour = Math.max(0, Math.min(23, startTime / 60));
         int startMinute = Math.max(0, Math.min(59, startTime % 60));
@@ -572,5 +767,29 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
             }
         }
         Toast.makeText(mContext, R.string.error_settings_unavailable, Toast.LENGTH_SHORT).show();
+    }
+
+    /**
+     * Pure-Java SAF CreateDocument contract targeting application/zip cleanly on AndroidX Activity 1.2.4.
+     */
+    private static class CreateZipBackupContract extends ActivityResultContract<String, Uri> {
+        @NonNull
+        @Override
+        public Intent createIntent(@NonNull Context context, @NonNull String input) {
+            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("application/zip");
+            intent.putExtra(Intent.EXTRA_TITLE, input);
+            return intent;
+        }
+
+        @Nullable
+        @Override
+        public Uri parseResult(int resultCode, @Nullable Intent intent) {
+            if (resultCode != Activity.RESULT_OK || intent == null) {
+                return null;
+            }
+            return intent.getData();
+        }
     }
 }

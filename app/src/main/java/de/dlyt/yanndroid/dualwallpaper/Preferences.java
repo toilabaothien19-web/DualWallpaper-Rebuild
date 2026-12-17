@@ -19,6 +19,7 @@ public class Preferences {
     public static final String KEY_APPLY_LOCK_ENABLED = "apply_lock_enabled";
     public static final String KEY_WAIT_FOR_SCREEN_OFF = "wait_for_screen_off";
     public static final String KEY_AUTOMATION_PAUSED = "automation_paused";
+    public static final String KEY_FOLDABLE_SEPARATE_DISPLAYS = "foldable_separate_displays";
 
     public static final String MODE_THEME = "0";
     public static final String MODE_TIME = "1";
@@ -29,6 +30,11 @@ public class Preferences {
     public static final String STATUS_SKIPPED = "skipped";
     public static final String STATUS_ERROR = "error";
 
+    private static final String KEY_MANUAL_DARK_OVERRIDE = "manual_dark_override";
+    private static final String KEY_FOLD_COVER_W = "fold_cover_width";
+    private static final String KEY_FOLD_COVER_H = "fold_cover_height";
+    private static final String KEY_FOLD_MAIN_W = "fold_main_width";
+    private static final String KEY_FOLD_MAIN_H = "fold_main_height";
     private static final String KEY_LAST_APPLIED_PREFIX = "last_applied_stamp_";
     private static final String KEY_LAST_APPLIED_DARK_PREFIX = "last_applied_dark_";
     private static final String KEY_PENDING_APPLY = "pending_wallpaper_apply";
@@ -67,9 +73,18 @@ public class Preferences {
                 .apply();
     }
 
-    public boolean changeWithTheme() {
+    public String getServiceMode() {
         String mode = mSharedPreferences.getString(KEY_SERVICE_MODE, MODE_THEME);
-        return MODE_THEME.equals(mode);
+        return MODE_TIME.equals(mode) ? MODE_TIME : MODE_THEME;
+    }
+
+    public void setServiceMode(String mode) {
+        String safe = MODE_TIME.equals(mode) ? MODE_TIME : MODE_THEME;
+        mSharedPreferences.edit().putString(KEY_SERVICE_MODE, safe).apply();
+    }
+
+    public boolean changeWithTheme() {
+        return MODE_THEME.equals(getServiceMode());
     }
 
     public int getScheduleStart() {
@@ -117,6 +132,49 @@ public class Preferences {
 
     public void setAutomationPaused(boolean paused) {
         setEnabled(!paused);
+    }
+
+    public boolean isFoldableSeparateDisplays() {
+        return mSharedPreferences.getBoolean(KEY_FOLDABLE_SEPARATE_DISPLAYS, false);
+    }
+
+    public void setFoldableSeparateDisplays(boolean enabled) {
+        mSharedPreferences.edit().putBoolean(KEY_FOLDABLE_SEPARATE_DISPLAYS, enabled).apply();
+    }
+
+    public void saveFoldableDisplayDimensions(boolean isCover, int width, int height) {
+        if (width <= 0 || height <= 0) return;
+        int pW = Math.min(width, height);
+        int pH = Math.max(width, height);
+        mSharedPreferences.edit()
+                .putInt(isCover ? KEY_FOLD_COVER_W : KEY_FOLD_MAIN_W, pW)
+                .putInt(isCover ? KEY_FOLD_COVER_H : KEY_FOLD_MAIN_H, pH)
+                .apply();
+    }
+
+    public int[] getSavedFoldableDisplayDimensions(boolean isCover) {
+        int w = mSharedPreferences.getInt(isCover ? KEY_FOLD_COVER_W : KEY_FOLD_MAIN_W, 0);
+        int h = mSharedPreferences.getInt(isCover ? KEY_FOLD_COVER_H : KEY_FOLD_MAIN_H, 0);
+        return (w > 0 && h > 0) ? new int[]{w, h} : null;
+    }
+
+    public void setManualDarkOverride(Boolean darkMode) {
+        if (darkMode == null) {
+            clearManualDarkOverride();
+        } else {
+            mSharedPreferences.edit().putInt(KEY_MANUAL_DARK_OVERRIDE, darkMode ? 1 : 0).apply();
+        }
+    }
+
+    public void clearManualDarkOverride() {
+        mSharedPreferences.edit().remove(KEY_MANUAL_DARK_OVERRIDE).apply();
+    }
+
+    public Boolean getManualDarkOverride() {
+        int val = mSharedPreferences.getInt(KEY_MANUAL_DARK_OVERRIDE, -1);
+        if (val == 1) return Boolean.TRUE;
+        if (val == 0) return Boolean.FALSE;
+        return null;
     }
 
     public boolean isPendingApply() {
@@ -244,6 +302,10 @@ public class Preferences {
      * Returns whether Dark Mode wallpaper should currently be active according to the selected trigger.
      */
     public boolean isDesiredDarkMode(Context context) {
+        Boolean manual = getManualDarkOverride();
+        if (manual != null) {
+            return manual;
+        }
         if (changeWithTheme()) {
             return ThemeTrigger.isNowDark(context.getResources().getConfiguration());
         } else {

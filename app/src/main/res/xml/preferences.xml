@@ -60,11 +60,33 @@
         android:summary="@string/preference_wait_screen_off_summary"
         android:title="@string/preference_wait_screen_off_title" />
 
-    <PreferenceCategory />
+    <SwitchPreferenceCompat
+        android:defaultValue="false"
+        android:key="foldable_separate_displays"
+        android:summary="@string/preference_foldable_separate_summary"
+        android:title="@string/preference_foldable_separate_title"
+        app:isPreferenceVisible="false" />
+
+    <PreferenceCategory android:title="@string/preference_category_tools" />
 
     <Preference
         android:key="diagnostics"
         android:summary="@string/preference_diagnostics_summary"
         android:title="@string/preference_diagnostics_title" />
+
+    <Preference
+        android:key="modes_routines_guide"
+        android:summary="@string/preference_modes_routines_summary"
+        android:title="@string/preference_modes_routines_title" />
+
+    <Preference
+        android:key="backup_export"
+        android:summary="@string/preference_backup_export_summary"
+        android:title="@string/preference_backup_export_title" />
+
+    <Preference
+        android:key="backup_import"
+        android:summary="@string/preference_backup_import_summary"
+        android:title="@string/preference_backup_import_title" />
 
 </PreferenceScreen>

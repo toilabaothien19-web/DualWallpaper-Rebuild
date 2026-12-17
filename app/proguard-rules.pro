@@ -4,6 +4,7 @@
 -keep public class de.dlyt.yanndroid.dualwallpaper.BootReceiver
 -keep public class de.dlyt.yanndroid.dualwallpaper.trigger.DualWallpaperService
 -keep public class de.dlyt.yanndroid.dualwallpaper.trigger.DualWallpaperTileService
+-keep public class de.dlyt.yanndroid.dualwallpaper.ui.activity.ShortcutActionActivity
 -keep public class de.dlyt.yanndroid.dualwallpaper.trigger.TimeTrigger
 -keep public class de.dlyt.yanndroid.dualwallpaper.ui.activity.MainActivity
 -keep public class de.dlyt.yanndroid.dualwallpaper.ui.activity.AboutActivity

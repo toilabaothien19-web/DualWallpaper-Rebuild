@@ -15,7 +15,7 @@ def localeDirs = resDir.listFiles(new FilenameFilter() {
 def locales = localeDirs != null ? localeDirs.collect { it.name.substring(7) }.sort() : []
 
 def baseVersionCode = 10
-def baseVersionName = "0.2.0"
+def baseVersionName = "0.3.0"
 def rawRunNumber = System.getenv("GITHUB_RUN_NUMBER")
 def ciRunNumber = (rawRunNumber != null && rawRunNumber.isInteger()) ? Integer.parseInt(rawRunNumber) : 0
 def computedVersionCode = baseVersionCode + ciRunNumber
@@ -34,6 +34,7 @@ android {
         targetSdk 35
         versionCode computedVersionCode
         versionName baseVersionName
+        resValue "string", "application_id", "de.dlyt.yanndroid.dualwallpaper"
 
         if (!locales.isEmpty()) {
             resourceConfigurations += locales
@@ -87,6 +88,7 @@ android {
         }
         debug {
             applicationIdSuffix ".debug"
+            resValue "string", "application_id", "de.dlyt.yanndroid.dualwallpaper.debug"
             if (!debugVersionSuffix.isEmpty()) {
                 versionNameSuffix debugVersionSuffix
             }

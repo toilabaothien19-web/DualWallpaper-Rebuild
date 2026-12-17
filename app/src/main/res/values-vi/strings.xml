@@ -129,4 +129,52 @@
     <string name="diagnostics_open_battery">"Cài đặt pin"</string>
     <string name="diagnostics_open_alarm">"Quyền báo thức"</string>
     <string name="diagnostics_close">"Đóng"</string>
+    <string name="diagnostics_source_routine">"Chế độ &amp; Lịch trình"</string>
+
+    <string name="common_cancel">"Hủy"</string>
+
+    <string name="crop_foldable_main">"Màn hình trong"</string>
+    <string name="crop_foldable_cover">"Màn hình ngoài"</string>
+
+    <string name="preference_foldable_separate_title">"Tách khung Màn hình ngoài &amp; trong"</string>
+    <string name="preference_foldable_separate_summary">"Cho phép căn cắt và lưu hình nền riêng cho Màn hình ngoài và Màn hình trong trên máy gập."</string>
+
+    <string name="preference_category_tools">"Tự động hóa &amp; Sao lưu"</string>
+    <string name="preference_modes_routines_title">"Samsung Chế độ và Lịch trình"</string>
+    <string name="preference_modes_routines_summary">"Kết nối các hành động đổi hình nền nhanh với Modes &amp; Routines hoặc phím tắt ứng dụng."</string>
+    <string name="modes_routines_guide_message">"Bạn có thể kích hoạt DualWallpaper ngay trong Chế độ và Lịch trình (Modes &amp; Routines) của Samsung chỉ với 3 bước:\n\n1. Mở Cài đặt → Chế độ và Lịch trình → Thêm lịch trình.\n2. Chọn điều kiện \"Nếu\" (thời gian, địa điểm, cắm sạc, mở ứng dụng...).\n3. Ở mục \"Thì\", chọn Ứng dụng → Mở ứng dụng hoặc thực hiện hành động ứng dụng → DualWallpaper và chọn bộ Sáng, Tối, Bật/Tắt hoặc Áp dụng lại.\n\nMẹo: Bạn cũng có thể nhấn giữ biểu tượng DualWallpaper để dùng nhanh các hành động này."</string>
+
+    <string name="preference_backup_export_title">"Sao lưu cài đặt"</string>
+    <string name="preference_backup_export_summary">"Xuất toàn bộ thiết lập và hình nền (tùy chọn) ra tệp .zip."</string>
+    <string name="preference_backup_import_title">"Khôi phục bản sao lưu"</string>
+    <string name="preference_backup_import_summary">"Khôi phục thiết lập và hình nền từ tệp .zip đã sao lưu trước đó."</string>
+    <string name="backup_include_wallpapers">"Đính kèm các tệp hình nền đã lưu"</string>
+    <string name="backup_action_export">"Sao lưu"</string>
+    <string name="backup_action_restore">"Khôi phục"</string>
+    <string name="backup_export_in_progress">"Đang tạo bản sao lưu…"</string>
+    <string name="backup_export_success">"Đã lưu bản sao lưu (gồm %1$d tệp hình nền)."</string>
+    <string name="backup_export_error">"Không thể xuất tệp sao lưu."</string>
+    <string name="backup_import_in_progress">"Đang khôi phục bản sao lưu…"</string>
+    <string name="backup_import_success">"Đã khôi phục thành công (%1$d tệp hình nền)."</string>
+    <string name="backup_import_invalid">"Tệp đã chọn không phải bản sao lưu DualWallpaper hợp lệ."</string>
+    <string name="backup_picker_unavailable">"Không tìm thấy trình quản lý tệp để chọn vị trí lưu."</string>
+    <string name="backup_restore_confirm_title">"Khôi phục bản sao lưu này?"</string>
+    <string name="backup_restore_confirm_message">"Ngày sao lưu: %1$s\nPhiên bản ứng dụng: %2$s\nHình nền: %3$s\n\nCài đặt hiện tại sẽ được thay thế."</string>
+    <string name="backup_images_included">"Kèm %1$d tệp hình nền"</string>
+    <string name="backup_images_not_included">"Chỉ có cài đặt (không kèm ảnh)"</string>
+
+    <string name="shortcut_apply_light_short">"Bộ Sáng"</string>
+    <string name="shortcut_apply_light_long">"Áp dụng bộ hình nền Sáng"</string>
+    <string name="shortcut_apply_dark_short">"Bộ Tối"</string>
+    <string name="shortcut_apply_dark_long">"Áp dụng bộ hình nền Tối"</string>
+    <string name="shortcut_toggle_short">"Bật / Tắt"</string>
+    <string name="shortcut_toggle_long">"Bật / Tắt tự động đổi"</string>
+    <string name="shortcut_reapply_short">"Áp dụng lại"</string>
+    <string name="shortcut_reapply_long">"Áp dụng lại hình nền hiện tại"</string>
+
+    <string name="shortcut_toast_applied_light">"Đã áp dụng bộ hình nền Sáng"</string>
+    <string name="shortcut_toast_applied_dark">"Đã áp dụng bộ hình nền Tối"</string>
+    <string name="shortcut_toast_automation_on">"Đã bật tự động đổi hình nền"</string>
+    <string name="shortcut_toast_automation_off">"Đã tắt tự động đổi hình nền"</string>
+    <string name="shortcut_toast_reapplied">"Đang áp dụng lại hình nền hiện tại…"</string>
 </resources>

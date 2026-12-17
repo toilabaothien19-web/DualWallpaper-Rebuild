@@ -39,6 +39,7 @@ public class TimeTrigger extends BroadcastReceiver {
         }
 
         // Schedule the next occurrence immediately so transitions continue daily (DST & Doze safe).
+        preferences.clearManualDarkOverride();
         scheduleAlarms(appContext);
 
         boolean targetDark = ACTION_SET_NIGHT.equals(action);

@@ -132,5 +132,53 @@
     <string name="diagnostics_open_battery">"Battery settings"</string>
     <string name="diagnostics_open_alarm">"Alarm permission"</string>
     <string name="diagnostics_close">"Close"</string>
+    <string name="diagnostics_source_routine">"Modes &amp; Routines"</string>
+
+    <string name="common_cancel">"Cancel"</string>
+
+    <string name="crop_foldable_main">"Main screen"</string>
+    <string name="crop_foldable_cover">"Cover screen"</string>
+
+    <string name="preference_foldable_separate_title">"Separate Cover &amp; Main crops"</string>
+    <string name="preference_foldable_separate_summary">"Allow saving distinct wallpaper framing for the Cover screen and unfolded Main screen."</string>
+
+    <string name="preference_category_tools">"Automation &amp; Backup"</string>
+    <string name="preference_modes_routines_title">"Samsung Modes &amp; Routines"</string>
+    <string name="preference_modes_routines_summary">"Connect instant wallpaper actions to Samsung Routines or app icon shortcuts."</string>
+    <string name="modes_routines_guide_message">"You can trigger DualWallpaper directly from Samsung Modes &amp; Routines in 3 steps:\n\n1. Open Settings → Modes and Routines → Add routine.\n2. Choose your \"If\" trigger (time, location, charging, app opened, etc.).\n3. Under \"Then\", choose Apps → Open an app or do an app action → DualWallpaper, and select Light, Dark, Toggle, or Re-apply.\n\nTip: You can also long-press the DualWallpaper app icon for the same quick actions."</string>
+
+    <string name="preference_backup_export_title">"Back up settings"</string>
+    <string name="preference_backup_export_summary">"Save your preferences and optional wallpapers to a .zip file."</string>
+    <string name="preference_backup_import_title">"Restore backup"</string>
+    <string name="preference_backup_import_summary">"Restore preferences and wallpapers from a previously exported .zip file."</string>
+    <string name="backup_include_wallpapers">"Include saved wallpapers"</string>
+    <string name="backup_action_export">"Back up"</string>
+    <string name="backup_action_restore">"Restore"</string>
+    <string name="backup_export_in_progress">"Creating backup…"</string>
+    <string name="backup_export_success">"Backup saved (%1$d wallpaper files included)."</string>
+    <string name="backup_export_error">"Failed to export backup file."</string>
+    <string name="backup_import_in_progress">"Restoring backup…"</string>
+    <string name="backup_import_success">"Backup restored (%1$d wallpaper files restored)."</string>
+    <string name="backup_import_invalid">"Selected file is not a valid DualWallpaper backup."</string>
+    <string name="backup_picker_unavailable">"No file manager available to choose a backup location."</string>
+    <string name="backup_restore_confirm_title">"Restore this backup?"</string>
+    <string name="backup_restore_confirm_message">"Backup date: %1$s\nApp version: %2$s\nWallpapers: %3$s\n\nYour current settings will be replaced."</string>
+    <string name="backup_images_included">"%1$d wallpaper files included"</string>
+    <string name="backup_images_not_included">"Settings only (no images)"</string>
+
+    <string name="shortcut_apply_light_short">"Light mode"</string>
+    <string name="shortcut_apply_light_long">"Apply Light wallpapers"</string>
+    <string name="shortcut_apply_dark_short">"Dark mode"</string>
+    <string name="shortcut_apply_dark_long">"Apply Dark wallpapers"</string>
+    <string name="shortcut_toggle_short">"Toggle auto"</string>
+    <string name="shortcut_toggle_long">"Toggle automatic switching"</string>
+    <string name="shortcut_reapply_short">"Re-apply"</string>
+    <string name="shortcut_reapply_long">"Re-apply current wallpaper"</string>
+
+    <string name="shortcut_toast_applied_light">"Applied Light wallpapers"</string>
+    <string name="shortcut_toast_applied_dark">"Applied Dark wallpapers"</string>
+    <string name="shortcut_toast_automation_on">"Automatic switching enabled"</string>
+    <string name="shortcut_toast_automation_off">"Automatic switching turned off"</string>
+    <string name="shortcut_toast_reapplied">"Re-applying current wallpaper…"</string>
 
 </resources>

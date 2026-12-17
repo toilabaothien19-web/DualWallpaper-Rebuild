@@ -34,6 +34,24 @@ public class GitHubUpdaterTest {
     }
 
     @Test
+    public void isNewerVersion_ignoresInternalCiBuildSuffix() {
+        assertEquals("0.2.0", GitHubUpdater.stripInternalBuildSuffix("0.2.0-b13"));
+        assertEquals("0.2.0-beta.1", GitHubUpdater.stripInternalBuildSuffix("0.2.0-beta.1-b5"));
+        assertEquals("0.2.0", GitHubUpdater.stripInternalBuildSuffix("0.2.0"));
+
+        // CI debug builds must NOT falsely report an update to the same base release tag
+        assertFalse(GitHubUpdater.isNewerVersion("0.2.0-b13", "v0.2.0"));
+        assertFalse(GitHubUpdater.isNewerVersion("0.2.0-b13", "0.2.0"));
+        assertFalse(GitHubUpdater.isNewerVersion("0.2.0-b13", "v0.2.0-beta.1"));
+        assertFalse(GitHubUpdater.isNewerVersion("0.3.0-b14", "v0.2.0"));
+
+        // Strictly newer versions must still trigger update notifications
+        assertTrue(GitHubUpdater.isNewerVersion("0.2.0-b13", "v0.2.1"));
+        assertTrue(GitHubUpdater.isNewerVersion("0.2.0-b13", "v0.3.0"));
+        assertTrue(GitHubUpdater.isNewerVersion("0.2.0-b13", "v0.3.0-beta.1"));
+    }
+
+    @Test
     public void shouldNotifyUpdate_respectsIgnoredVersionTag() {
         assertTrue(GitHubUpdater.shouldNotifyUpdate("0.1.0", "v0.2.0", ""));
         assertTrue(GitHubUpdater.shouldNotifyUpdate("0.1.0", "v0.2.0", null));

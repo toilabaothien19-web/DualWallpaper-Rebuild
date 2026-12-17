@@ -63,6 +63,9 @@
             <meta-data
                 android:name="com.sec.android.app.launcher.icon_theme"
                 android:value="themeColor" />
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
 
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -79,6 +82,22 @@
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".ui.activity.ShortcutActionActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="de.dlyt.yanndroid.dualwallpaper.action.APPLY_LIGHT" />
+                <action android:name="de.dlyt.yanndroid.dualwallpaper.action.APPLY_DARK" />
+                <action android:name="de.dlyt.yanndroid.dualwallpaper.action.TOGGLE_AUTOMATION" />
+                <action android:name="de.dlyt.yanndroid.dualwallpaper.action.REAPPLY_CURRENT" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
 

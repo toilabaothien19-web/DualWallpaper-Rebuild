@@ -26,13 +26,28 @@ public class TriggerUtil {
 
     /**
      * Immediately applies the active wallpaper profile (bypassing Pause and Wait-for-Screen-Off)
-     * for manual sync / diagnostics verification.
+     * for manual sync / diagnostics verification, clearing any earlier manual Routine override.
      */
     public static void applyNow(Context context, String source) {
         Context appContext = context.getApplicationContext();
         Preferences preferences = new Preferences(appContext);
+        preferences.clearManualDarkOverride();
         boolean desiredDark = preferences.isDesiredDarkMode(appContext);
         new WallpaperUtil(appContext).applyWallpapersAsync(desiredDark, true, source, true, null);
+    }
+
+    /**
+     * Immediately applies a specific Light or Dark wallpaper profile (used by Samsung Modes &
+     * Routines App Shortcuts), working seamlessly with both DualWallpaperService and static
+     * WallpaperManager without being blocked by ThemeTrigger.
+     */
+    public static void applyForcedProfile(Context context, boolean darkMode, String source) {
+        Context appContext = context.getApplicationContext();
+        Preferences preferences = new Preferences(appContext);
+        preferences.setManualDarkOverride(darkMode);
+        preferences.clearAllAppliedState();
+        new WallpaperUtil(appContext).applyWallpapersAsync(darkMode, true, source, true, null);
+        DualWallpaperTileService.requestUpdate(appContext);
     }
 
     /**

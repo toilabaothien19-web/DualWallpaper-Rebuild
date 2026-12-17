@@ -114,16 +114,35 @@ public class WallpaperUtil {
         return liveWallpaperActive && isThemeMode;
     }
 
+    public static final String[] ALL_BACKUP_WALLPAPER_FILENAMES = new String[]{
+            "wallpaper_home_light",
+            "wallpaper_home_dark",
+            "wallpaper_lock_light",
+            "wallpaper_lock_dark",
+            "wallpaper_home_light_cover",
+            "wallpaper_home_dark_cover",
+            "wallpaper_lock_light_cover",
+            "wallpaper_lock_dark_cover"
+    };
+
     public String getWallpaperTypePath(WallpaperType type) {
-        return mContext.getFilesDir().getPath() + type.fileName;
+        return getWallpaperTypePath(type, false);
+    }
+
+    public String getWallpaperTypePath(WallpaperType type, boolean coverDisplay) {
+        return mContext.getFilesDir().getPath() + type.fileName + (coverDisplay ? "_cover" : "");
     }
 
     public File getWallpaperFile(WallpaperType type) {
-        return new File(getWallpaperTypePath(type));
+        return getWallpaperFile(type, false);
+    }
+
+    public File getWallpaperFile(WallpaperType type, boolean coverDisplay) {
+        return new File(getWallpaperTypePath(type, coverDisplay));
     }
 
     public boolean hasWallpaper(WallpaperType type) {
-        File file = getWallpaperFile(type);
+        File file = getWallpaperFile(type, false);
         return file.exists() && file.isFile() && file.length() > 0;
     }
 
@@ -324,11 +343,16 @@ public class WallpaperUtil {
     }
 
     public void saveFromUri(Uri uri, WallpaperType type, RectF normalizedCrop, SaveCallback callback) {
-        saveFromUri(uri, type, normalizedCrop, ImageEffects.identity(), callback);
+        saveFromUri(uri, type, normalizedCrop, ImageEffects.identity(), false, callback);
     }
 
     public void saveFromUri(Uri uri, WallpaperType type, RectF normalizedCrop,
                             ImageEffects effects, SaveCallback callback) {
+        saveFromUri(uri, type, normalizedCrop, effects, false, callback);
+    }
+
+    public void saveFromUri(Uri uri, WallpaperType type, RectF normalizedCrop,
+                            ImageEffects effects, boolean coverDisplay, SaveCallback callback) {
         if (uri == null) {
             postError(callback, new FileNotFoundException("Null image URI"));
             return;
@@ -337,7 +361,13 @@ public class WallpaperUtil {
         final ImageEffects fx = effects != null ? effects : ImageEffects.identity();
         WALLPAPER_EXECUTOR.execute(() -> {
             try {
-                Point targetSize = DeviceUtil.getPortraitDisplaySize(mContext);
+                Preferences prefs = new Preferences(mContext);
+                DeviceUtil.DisplayProfile profile = coverDisplay
+                        ? DeviceUtil.DisplayProfile.COVER
+                        : (prefs.isFoldableSeparateDisplays() && DeviceUtil.isFoldableDevice(mContext)
+                                ? DeviceUtil.DisplayProfile.MAIN
+                                : DeviceUtil.DisplayProfile.DEFAULT);
+                Point targetSize = DeviceUtil.getTargetDisplaySize(mContext, profile);
                 int decodeMaxW = targetSize.x;
                 int decodeMaxH = targetSize.y;
                 if (fx.scaleMode == BitmapUtil.ScaleMode.FILL && normalizedCrop != null) {
@@ -351,7 +381,7 @@ public class WallpaperUtil {
                 Bitmap finalBitmap = BitmapUtil.renderWallpaper(
                         oriented, normalizedCrop, targetSize.x, targetSize.y, fx, true);
                 try {
-                    writeBitmapAtomically(finalBitmap, type, false);
+                    writeBitmapAtomically(finalBitmap, type, false, coverDisplay);
                 } finally {
                     if (finalBitmap != null && !finalBitmap.isRecycled()) {
                         finalBitmap.recycle();
@@ -372,6 +402,11 @@ public class WallpaperUtil {
      */
     public void saveFromFile(String sourcePath, WallpaperType type, RectF normalizedCrop,
                              ImageEffects effects, SaveCallback callback) {
+        saveFromFile(sourcePath, type, normalizedCrop, effects, false, callback);
+    }
+
+    public void saveFromFile(String sourcePath, WallpaperType type, RectF normalizedCrop,
+                             ImageEffects effects, boolean coverDisplay, SaveCallback callback) {
         if (sourcePath == null || sourcePath.isEmpty()) {
             postError(callback, new FileNotFoundException("Empty source file path"));
             return;
@@ -380,7 +415,13 @@ public class WallpaperUtil {
         final ImageEffects fx = effects != null ? effects : ImageEffects.identity();
         WALLPAPER_EXECUTOR.execute(() -> {
             try {
-                Point targetSize = DeviceUtil.getPortraitDisplaySize(mContext);
+                Preferences prefs = new Preferences(mContext);
+                DeviceUtil.DisplayProfile profile = coverDisplay
+                        ? DeviceUtil.DisplayProfile.COVER
+                        : (prefs.isFoldableSeparateDisplays() && DeviceUtil.isFoldableDevice(mContext)
+                                ? DeviceUtil.DisplayProfile.MAIN
+                                : DeviceUtil.DisplayProfile.DEFAULT);
+                Point targetSize = DeviceUtil.getTargetDisplaySize(mContext, profile);
                 Bitmap source = BitmapUtil.decodeSampledFilePreservingAspect(
                         sourcePath, targetSize.x * 2, targetSize.y * 2);
                 if (source == null) {
@@ -389,7 +430,7 @@ public class WallpaperUtil {
                 Bitmap finalBitmap = BitmapUtil.renderWallpaper(
                         source, normalizedCrop, targetSize.x, targetSize.y, fx, true);
                 try {
-                    writeBitmapAtomically(finalBitmap, type, false);
+                    writeBitmapAtomically(finalBitmap, type, false, coverDisplay);
                 } finally {
                     if (finalBitmap != null && !finalBitmap.isRecycled()) {
                         finalBitmap.recycle();
@@ -410,7 +451,7 @@ public class WallpaperUtil {
             try {
                 Point size = DeviceUtil.getPortraitDisplaySize(mContext);
                 bitmap = BitmapUtil.plainColor(size, color);
-                writeBitmapAtomically(bitmap, type, true);
+                writeBitmapAtomically(bitmap, type, true, false);
                 onFileChangedInternal(type);
                 postSuccess(callback, type);
             } catch (Exception e) {
@@ -430,7 +471,7 @@ public class WallpaperUtil {
             try {
                 Point size = DeviceUtil.getPortraitDisplaySize(mContext);
                 bitmap = BitmapUtil.gradientColor(size, startColor, endColor);
-                writeBitmapAtomically(bitmap, type, true);
+                writeBitmapAtomically(bitmap, type, true, false);
                 onFileChangedInternal(type);
                 postSuccess(callback, type);
             } catch (Exception e) {
@@ -446,8 +487,13 @@ public class WallpaperUtil {
 
     public void deleteWallpaper(WallpaperType type, Runnable onDeleted) {
         WALLPAPER_EXECUTOR.execute(() -> {
-            File file = getWallpaperFile(type);
+            File file = getWallpaperFile(type, false);
+            File coverFile = getWallpaperFile(type, true);
             boolean deleted = !file.exists() || file.delete();
+            if (coverFile.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                coverFile.delete();
+            }
             if (deleted) {
                 new Preferences(mContext).clearAppliedState(type.home);
                 if (type.home && ThemeTrigger.isWallpaperServiceActive(mContext)) {
@@ -460,11 +506,11 @@ public class WallpaperUtil {
         });
     }
 
-    private void writeBitmapAtomically(Bitmap bitmap, WallpaperType type, boolean png) throws IOException {
+    private void writeBitmapAtomically(Bitmap bitmap, WallpaperType type, boolean png, boolean coverDisplay) throws IOException {
         if (bitmap == null || bitmap.isRecycled()) {
             throw new IOException("Invalid bitmap to save");
         }
-        File targetFile = getWallpaperFile(type);
+        File targetFile = getWallpaperFile(type, coverDisplay);
         File parent = targetFile.getParentFile();
         if (parent != null && !parent.exists()) {
             //noinspection ResultOfMethodCallIgnored

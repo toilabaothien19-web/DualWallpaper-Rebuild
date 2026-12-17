@@ -311,13 +311,15 @@ public class GitHubUpdater {
     /**
      * Compares semantic version strings (e.g. "0.1.0" vs "v0.2.0" or "0.2.0-beta.1") and returns
      * true strictly when remoteTag represents a newer version than currentVersion.
+     * Internal CI build suffixes like "-b13" (e.g. "0.2.0-b13") are stripped before comparison
+     * so CI debug builds are never falsely prompted to "update" to the same base release "v0.2.0".
      */
     public static boolean isNewerVersion(String currentVersion, String remoteTag) {
         if (currentVersion == null || remoteTag == null) {
             return false;
         }
-        String curr = normalizeTag(currentVersion);
-        String rem = normalizeTag(remoteTag);
+        String curr = stripInternalBuildSuffix(normalizeTag(currentVersion));
+        String rem = stripInternalBuildSuffix(normalizeTag(remoteTag));
         if (curr.isEmpty() || rem.isEmpty() || curr.equalsIgnoreCase(rem)) {
             return false;
         }
@@ -350,6 +352,11 @@ public class GitHubUpdater {
                     .compareTo(currParts[1].toLowerCase(Locale.ROOT)) > 0;
         }
         return false;
+    }
+
+    public static String stripInternalBuildSuffix(String version) {
+        if (version == null) return "";
+        return version.replaceFirst("(?i)-b\\d+$", "").trim();
     }
 
     public static String normalizeTag(String version) {

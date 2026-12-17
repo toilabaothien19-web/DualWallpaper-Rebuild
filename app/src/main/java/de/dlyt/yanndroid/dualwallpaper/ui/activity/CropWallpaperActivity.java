@@ -2,7 +2,9 @@ package de.dlyt.yanndroid.dualwallpaper.ui.activity;
 
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.graphics.Point;
 import android.graphics.RectF;
 import android.graphics.Typeface;
@@ -26,6 +28,7 @@ import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import de.dlyt.yanndroid.dualwallpaper.Preferences;
 import de.dlyt.yanndroid.dualwallpaper.R;
 import de.dlyt.yanndroid.dualwallpaper.ui.view.CropImageView;
 import de.dlyt.yanndroid.dualwallpaper.ui.view.CropImageView.OverlayMode;
@@ -34,6 +37,7 @@ import de.dlyt.yanndroid.dualwallpaper.utils.BitmapUtil.FitBackground;
 import de.dlyt.yanndroid.dualwallpaper.utils.BitmapUtil.ImageEffects;
 import de.dlyt.yanndroid.dualwallpaper.utils.BitmapUtil.ScaleMode;
 import de.dlyt.yanndroid.dualwallpaper.utils.DeviceUtil;
+import de.dlyt.yanndroid.dualwallpaper.utils.DeviceUtil.DisplayProfile;
 import de.dlyt.yanndroid.dualwallpaper.utils.UiUtil;
 import de.dlyt.yanndroid.dualwallpaper.utils.WallpaperUtil;
 import de.dlyt.yanndroid.dualwallpaper.utils.WallpaperUtil.WallpaperType;
@@ -41,9 +45,9 @@ import dev.oneuiproject.oneui.layout.ToolbarLayout;
 
 /**
  * Lightweight, zero-dependency, One UI-styled wallpaper framing & pre-render effects editor.
- * Supports ScaleMode (FILL / FIT / STRETCH), Lock/Home layout guides, and real-time preview of
- * Dimming, pure-Java StackBlur, Contrast, Vignette, and Grayscale — rendered on a background thread
- * at save time so triggers perform zero filter computation.
+ * Supports ScaleMode (FILL / FIT / STRETCH), Lock/Home layout guides, optional foldable Cover/Main
+ * display profiles, and real-time preview of Dimming, pure-Java StackBlur, Contrast, Vignette,
+ * and Grayscale — rendered on a background thread at save time so triggers do zero filter work.
  */
 public class CropWallpaperActivity extends AppCompatActivity {
 
@@ -64,6 +68,7 @@ public class CropWallpaperActivity extends AppCompatActivity {
     public static final String RESULT_CONTRAST = "result_contrast";
     public static final String RESULT_VIGNETTE = "result_vignette";
     public static final String RESULT_GRAYSCALE = "result_grayscale";
+    public static final String RESULT_COVER_DISPLAY = "result_cover_display";
 
     private static final ExecutorService LOAD_EXECUTOR = Executors.newSingleThreadExecutor();
     private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
@@ -76,6 +81,7 @@ public class CropWallpaperActivity extends AppCompatActivity {
     private Button mBtnFit;
     private Button mBtnStretch;
     private Button mBtnFitBg;
+    private Button mBtnFoldableDisplay;
     private Button mBtnOverlay;
     private Button mBtnEffects;
     private View mEffectsPanel;
@@ -96,7 +102,11 @@ public class CropWallpaperActivity extends AppCompatActivity {
     private WallpaperType mWallpaperType;
     private Bitmap mPreviewBitmap;
     private boolean mEffectsExpanded = false;
+    private boolean mFoldableSeparateEnabled = false;
+    private boolean mEditingCoverDisplay = false;
     private int mAccentColor;
+    private int mAccentPillBgColor;
+    private int mUnselectedPillBgColor;
     private int mDefaultButtonColor;
 
     public static Intent createIntent(Context context, Uri imageUri, WallpaperType type) {
@@ -175,7 +185,18 @@ public class CropWallpaperActivity extends AppCompatActivity {
         bindViews();
         wireControls();
 
-        Point screenSize = DeviceUtil.getPortraitDisplaySize(this);
+        Preferences prefs = new Preferences(this);
+        mFoldableSeparateEnabled = DeviceUtil.isFoldableDevice(this) && prefs.isFoldableSeparateDisplays();
+        if (mFoldableSeparateEnabled) {
+            Point current = DeviceUtil.getPortraitDisplaySize(this);
+            mEditingCoverDisplay = DeviceUtil.isCoverDisplaySurface(current.x, current.y);
+            mBtnFoldableDisplay.setVisibility(View.VISIBLE);
+        } else {
+            mEditingCoverDisplay = false;
+            mBtnFoldableDisplay.setVisibility(View.GONE);
+        }
+
+        Point screenSize = getActiveTargetDisplaySize();
         mCropView.setTargetAspectRatio((float) screenSize.x / (float) screenSize.y);
 
         if (getIntent().getBooleanExtra(EXTRA_OPEN_EFFECTS, false)) {
@@ -187,10 +208,21 @@ public class CropWallpaperActivity extends AppCompatActivity {
         loadPreviewImage(screenSize);
     }
 
+    private Point getActiveTargetDisplaySize() {
+        if (!mFoldableSeparateEnabled) {
+            return DeviceUtil.getPortraitDisplaySize(this);
+        }
+        return DeviceUtil.getTargetDisplaySize(this,
+                mEditingCoverDisplay ? DisplayProfile.COVER : DisplayProfile.MAIN);
+    }
+
     private void resolveThemeColors() {
         TypedValue tv = new TypedValue();
         getTheme().resolveAttribute(dev.oneuiproject.oneui.design.R.attr.colorPrimaryDark, tv, true);
         mAccentColor = tv.data;
+        mAccentPillBgColor = Color.argb(36,
+                Color.red(mAccentColor), Color.green(mAccentColor), Color.blue(mAccentColor));
+        mUnselectedPillBgColor = Color.argb(26, 128, 128, 128);
 
         TypedValue tvText = new TypedValue();
         getTheme().resolveAttribute(android.R.attr.textColorPrimary, tvText, true);
@@ -207,6 +239,7 @@ public class CropWallpaperActivity extends AppCompatActivity {
         mBtnFit = findViewById(R.id.crop_btn_scale_fit);
         mBtnStretch = findViewById(R.id.crop_btn_scale_stretch);
         mBtnFitBg = findViewById(R.id.crop_btn_fit_bg);
+        mBtnFoldableDisplay = findViewById(R.id.crop_btn_foldable_display);
         mBtnOverlay = findViewById(R.id.crop_btn_overlay);
         mBtnEffects = findViewById(R.id.crop_btn_effects);
         mEffectsPanel = findViewById(R.id.crop_effects_panel);
@@ -257,6 +290,13 @@ public class CropWallpaperActivity extends AppCompatActivity {
                 next = FitBackground.BLUR;
             }
             mCropView.setFitBackground(next);
+            updateToolbarHighlights();
+        });
+
+        mBtnFoldableDisplay.setOnClickListener(v -> {
+            mEditingCoverDisplay = !mEditingCoverDisplay;
+            Point targetSize = getActiveTargetDisplaySize();
+            mCropView.setTargetAspectRatio((float) targetSize.x / (float) targetSize.y);
             updateToolbarHighlights();
         });
 
@@ -351,6 +391,7 @@ public class CropWallpaperActivity extends AppCompatActivity {
             result.putExtra(RESULT_CONTRAST, effects.contrastPercent);
             result.putExtra(RESULT_VIGNETTE, effects.vignettePercent);
             result.putExtra(RESULT_GRAYSCALE, effects.grayscale);
+            result.putExtra(RESULT_COVER_DISPLAY, mFoldableSeparateEnabled && mEditingCoverDisplay);
 
             setResult(RESULT_OK, result);
             finish();
@@ -380,6 +421,14 @@ public class CropWallpaperActivity extends AppCompatActivity {
         } else {
             mBtnFitBg.setText(R.string.crop_fit_bg_blur);
         }
+        styleToggleButton(mBtnFitBg, false);
+
+        if (mFoldableSeparateEnabled) {
+            mBtnFoldableDisplay.setText(mEditingCoverDisplay
+                    ? R.string.crop_foldable_cover
+                    : R.string.crop_foldable_main);
+            styleToggleButton(mBtnFoldableDisplay, mEditingCoverDisplay);
+        }
 
         styleToggleButton(mBtnOverlay, mCropView.getOverlayMode() != OverlayMode.NONE);
         boolean effectsActive = mEffectsExpanded || mCropView.getImageEffects().hasVisualFilters();
@@ -389,6 +438,7 @@ public class CropWallpaperActivity extends AppCompatActivity {
     private void styleToggleButton(Button button, boolean selected) {
         button.setTextColor(selected ? mAccentColor : mDefaultButtonColor);
         button.setTypeface(null, selected ? Typeface.BOLD : Typeface.NORMAL);
+        button.setBackgroundTintList(ColorStateList.valueOf(selected ? mAccentPillBgColor : mUnselectedPillBgColor));
     }
 
     private void loadPreviewImage(Point screenSize) {
