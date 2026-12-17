@@ -37,8 +37,17 @@ jobs:
 
       - name: List generated APKs
         run: |
+          echo "GITHUB_RUN_NUMBER=${GITHUB_RUN_NUMBER}"
           ls -lh app/build/outputs/apk/debug/ || true
           ls -lh app/build/outputs/apk/release/ || true
+          BUILD_TOOLS_DIR=$(ls -d "${ANDROID_HOME}/build-tools/"* 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$BUILD_TOOLS_DIR" ] && [ -x "$BUILD_TOOLS_DIR/apksigner" ]; then
+            "$BUILD_TOOLS_DIR/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk
+          fi
+          if [ -n "$BUILD_TOOLS_DIR" ] && [ -x "$BUILD_TOOLS_DIR/aapt2" ]; then
+            "$BUILD_TOOLS_DIR/aapt2" dump badging app/build/outputs/apk/debug/app-debug.apk | head -n 1
+            "$BUILD_TOOLS_DIR/aapt2" dump badging app/build/outputs/apk/release/app-release-unsigned.apk | head -n 1 || true
+          fi
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v7

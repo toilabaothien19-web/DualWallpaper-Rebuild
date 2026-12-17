@@ -265,6 +265,7 @@ public class DualWallpaperService extends WallpaperService {
         private Bitmap mCachedBitmap;
         private String mCachedKey;
         private WallpaperColors mLastColors;
+        private String mLastColorsKey;
 
         @Override
         public void onCreate(SurfaceHolder surfaceHolder) {
@@ -346,18 +347,29 @@ public class DualWallpaperService extends WallpaperService {
         @Override
         public WallpaperColors onComputeColors() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                boolean isDark = resolveEngineDarkMode(false);
+                File targetFile = resolveHomeWallpaperFile(isDark);
+                String expectedColorKey = targetFile != null
+                        ? (targetFile.getPath() + "|" + targetFile.lastModified())
+                        : ("fallback|" + (isDark ? "dark" : "light"));
+
                 synchronized (mBitmapLock) {
-                    if (mCachedBitmap != null && !mCachedBitmap.isRecycled()) {
-                        mLastColors = WallpaperColors.fromBitmap(mCachedBitmap);
+                    if (mLastColors != null && expectedColorKey.equals(mLastColorsKey)) {
                         return mLastColors;
                     }
-                    if (mLastColors != null) {
+                    if (targetFile != null
+                            && mCachedBitmap != null
+                            && !mCachedBitmap.isRecycled()
+                            && mCachedKey != null
+                            && mCachedKey.startsWith(expectedColorKey + "|")) {
+                        mLastColors = WallpaperColors.fromBitmap(mCachedBitmap);
+                        mLastColorsKey = expectedColorKey;
                         return mLastColors;
                     }
                 }
-                // Compute colors from a lightweight thumbnail synchronously if queried before first draw finishes.
-                boolean isDark = resolveEngineDarkMode(false);
-                File targetFile = resolveHomeWallpaperFile(isDark);
+
+                // Compute colors from a lightweight thumbnail synchronously if queried before first draw
+                // or immediately after a theme/file change.
                 if (targetFile != null) {
                     Bitmap sample = BitmapUtil.decodeSampledBitmapFromFile(targetFile.getPath(), 144, 256);
                     if (sample != null) {
@@ -365,6 +377,7 @@ public class DualWallpaperService extends WallpaperService {
                             WallpaperColors colors = WallpaperColors.fromBitmap(sample);
                             synchronized (mBitmapLock) {
                                 mLastColors = colors;
+                                mLastColorsKey = expectedColorKey;
                             }
                             return colors;
                         } finally {
@@ -376,6 +389,7 @@ public class DualWallpaperService extends WallpaperService {
                 WallpaperColors fallback = new WallpaperColors(Color.valueOf(fallbackColor), null, null);
                 synchronized (mBitmapLock) {
                     mLastColors = fallback;
+                    mLastColorsKey = expectedColorKey;
                 }
                 return fallback;
             }
@@ -473,7 +487,8 @@ public class DualWallpaperService extends WallpaperService {
             boolean colorsChanged = false;
 
             if (targetFile != null) {
-                String cacheKey = targetFile.getPath() + "|" + targetFile.lastModified() + "|" + width + "x" + height;
+                String fileColorKey = targetFile.getPath() + "|" + targetFile.lastModified();
+                String cacheKey = fileColorKey + "|" + width + "x" + height;
                 synchronized (mBitmapLock) {
                     if (!forceReload && cacheKey.equals(mCachedKey)
                             && mCachedBitmap != null && !mCachedBitmap.isRecycled()) {
@@ -490,13 +505,17 @@ public class DualWallpaperService extends WallpaperService {
                         return;
                     }
                     if (decoded != null) {
+                        WallpaperColors computedColors = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1)
+                                ? WallpaperColors.fromBitmap(decoded)
+                                : null;
                         synchronized (mBitmapLock) {
                             Bitmap old = mCachedBitmap;
                             mCachedBitmap = decoded;
                             mCachedKey = cacheKey;
                             bitmapToDraw = decoded;
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-                                mLastColors = WallpaperColors.fromBitmap(decoded);
+                            if (computedColors != null) {
+                                mLastColors = computedColors;
+                                mLastColorsKey = fileColorKey;
                             }
                             if (old != null && old != decoded && !old.isRecycled()) {
                                 old.recycle();
@@ -509,8 +528,10 @@ public class DualWallpaperService extends WallpaperService {
                 clearCachedBitmap();
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
                     int fallbackColor = isDark ? FALLBACK_DARK_COLOR : FALLBACK_LIGHT_COLOR;
+                    String fallbackKey = "fallback|" + (isDark ? "dark" : "light");
                     synchronized (mBitmapLock) {
                         mLastColors = new WallpaperColors(Color.valueOf(fallbackColor), null, null);
+                        mLastColorsKey = fallbackKey;
                     }
                 }
                 colorsChanged = true;
