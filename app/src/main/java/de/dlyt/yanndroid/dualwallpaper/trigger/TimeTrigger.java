@@ -76,6 +76,14 @@ public class TimeTrigger extends BroadcastReceiver {
         scheduleSingleAlarm(alarmManager, nextDay, getTriggerIntent(appContext, false));
     }
 
+    public static boolean canScheduleExactAlarms(Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            return true;
+        }
+        AlarmManager alarmManager = (AlarmManager) context.getApplicationContext().getSystemService(Context.ALARM_SERVICE);
+        return alarmManager != null && alarmManager.canScheduleExactAlarms();
+    }
+
     private static void scheduleSingleAlarm(AlarmManager alarmManager, long triggerAtMillis, PendingIntent pendingIntent) {
         boolean canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms();
         try {

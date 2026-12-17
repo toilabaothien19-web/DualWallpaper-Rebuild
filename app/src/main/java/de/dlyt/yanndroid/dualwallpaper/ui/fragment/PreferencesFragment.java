@@ -3,10 +3,12 @@ package de.dlyt.yanndroid.dualwallpaper.ui.fragment;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.text.format.DateFormat;
@@ -23,12 +25,15 @@ import androidx.viewpager2.widget.ViewPager2;
 import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.tabs.TabLayoutMediator;
 
+import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
+import java.util.List;
 
 import de.dlyt.yanndroid.dualwallpaper.Preferences;
 import de.dlyt.yanndroid.dualwallpaper.R;
 import de.dlyt.yanndroid.dualwallpaper.trigger.ThemeTrigger;
+import de.dlyt.yanndroid.dualwallpaper.trigger.TimeTrigger;
 import de.dlyt.yanndroid.dualwallpaper.ui.activity.MainActivity;
 import de.dlyt.yanndroid.dualwallpaper.ui.adapter.ViewPagerAdapter;
 import de.dlyt.yanndroid.dualwallpaper.utils.TriggerUtil;
@@ -41,12 +46,16 @@ import dev.oneuiproject.oneui.utils.PreferenceUtils;
 
 public class PreferencesFragment extends PreferenceFragmentCompat {
 
+    private static final String SAMSUNG_DRESSROOM_PACKAGE = "com.samsung.android.app.dressroom";
+    private static final String SAMSUNG_WALLPAPER_SETTING_ACTION = "com.samsung.intent.action.WALLPAPER_SETTING";
+
     private Context mContext;
     private Preferences mPreferences;
     private WallpaperUtil mWallpaperUtil;
     private ViewPagerAdapter mAdapter;
     private PreferenceRelatedCard mRelativeLinkCard;
     private Preference mLiveWallpaperStatusPreference;
+    private Preference mExactAlarmStatusPreference;
     private int mLastOrientation = Configuration.ORIENTATION_UNDEFINED;
 
     public void initFields(ViewPagerAdapter adapter, WallpaperUtil wallpaperUtil) {
@@ -86,6 +95,7 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
         mLiveWallpaperStatusPreference = findPreference("live_wallpaper_status");
         DropDownPreference modePreference = findPreference("service_mode");
         Preference schedulePreference = findPreference("schedule");
+        mExactAlarmStatusPreference = findPreference("exact_alarm_status");
 
         if (switchBarPreference != null) {
             switchBarPreference.setOnPreferenceChangeListener((preference, newValue) -> {
@@ -102,7 +112,7 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
                 } else {
                     TriggerUtil.stopAll(mContext);
                 }
-                updateLiveWallpaperStatusPreference(enabled, mPreferences.changeWithTheme());
+                updateStatusPreferences(enabled, mPreferences.changeWithTheme());
                 return true;
             });
         }
@@ -139,6 +149,14 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
             });
         }
 
+        if (mExactAlarmStatusPreference != null) {
+            mExactAlarmStatusPreference.seslSetSummaryColor(getColoredSummaryColor());
+            mExactAlarmStatusPreference.setOnPreferenceClickListener(preference -> {
+                openExactAlarmSettings();
+                return true;
+            });
+        }
+
         if (modePreference != null) {
             modePreference.seslSetSummaryColor(getColoredSummaryColor());
             modePreference.setOnPreferenceChangeListener((preference, newValue) -> {
@@ -156,7 +174,7 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
                         TriggerUtil.startTimeTrigger(mContext);
                     }
                 }
-                updateLiveWallpaperStatusPreference(mPreferences.isEnabled(), isThemeMode);
+                updateStatusPreferences(mPreferences.isEnabled(), isThemeMode);
                 return true;
             });
         }
@@ -181,7 +199,7 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
             });
         }
 
-        updateLiveWallpaperStatusPreference(mPreferences.isEnabled(), mPreferences.changeWithTheme());
+        updateStatusPreferences(mPreferences.isEnabled(), mPreferences.changeWithTheme());
     }
 
     @Override
@@ -203,21 +221,69 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
     @Override
     public void onResume() {
         super.onResume();
-        updateLiveWallpaperStatusPreference(mPreferences.isEnabled(), mPreferences.changeWithTheme());
-        if (mPreferences.isEnabled() && mPreferences.changeWithTheme() && TriggerUtil.isLiveWallpaperActive(mContext)) {
-            TriggerUtil.startThemeTrigger(mContext);
+        updateStatusPreferences(mPreferences.isEnabled(), mPreferences.changeWithTheme());
+        if (mPreferences.isEnabled()) {
+            if (mPreferences.changeWithTheme() && TriggerUtil.isLiveWallpaperActive(mContext)) {
+                TriggerUtil.startThemeTrigger(mContext);
+            } else if (!mPreferences.changeWithTheme()) {
+                TimeTrigger.scheduleAlarms(mContext);
+            }
         }
         setRelativeLinkCard();
     }
 
-    private void updateLiveWallpaperStatusPreference(boolean enabled, boolean isThemeMode) {
-        if (mLiveWallpaperStatusPreference == null) return;
-        boolean showPrompt = enabled && isThemeMode && !TriggerUtil.isLiveWallpaperActive(mContext);
-        mLiveWallpaperStatusPreference.setVisible(showPrompt);
+    private void updateStatusPreferences(boolean enabled, boolean isThemeMode) {
+        if (mLiveWallpaperStatusPreference != null) {
+            boolean showLivePrompt = enabled && isThemeMode && !TriggerUtil.isLiveWallpaperActive(mContext);
+            mLiveWallpaperStatusPreference.setVisible(showLivePrompt);
+        }
+        if (mExactAlarmStatusPreference != null) {
+            boolean showExactAlarmPrompt = enabled
+                    && !isThemeMode
+                    && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                    && !TimeTrigger.canScheduleExactAlarms(mContext);
+            mExactAlarmStatusPreference.setVisible(showExactAlarmPrompt);
+        }
     }
 
     private void promptActivateLiveWallpaper() {
-        safeStartActivity(ThemeTrigger.createActivateWallpaperIntent(mContext));
+        safeStartActivityWithFallbacks(
+                ThemeTrigger.createActivateWallpaperIntent(mContext),
+                new Intent(android.app.WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER)
+        );
+    }
+
+    private void openExactAlarmSettings() {
+        List<Intent> candidates = new ArrayList<>();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            candidates.add(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                    Uri.fromParts("package", mContext.getPackageName(), null)));
+            candidates.add(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM));
+        }
+        candidates.add(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.fromParts("package", mContext.getPackageName(), null)));
+        safeStartActivityWithFallbacks(candidates.toArray(new Intent[0]));
+    }
+
+    /**
+     * Opens Samsung Wallpaper & Style safely across One UI 4–8+ and non-Samsung ROMs.
+     * Prefers the exported launcher entry of com.samsung.android.app.dressroom, then tries
+     * the legacy Samsung intent, and falls back to standard Android wallpaper / display settings
+     * so permission changes on One UI 7/8+ never throw an uncaught SecurityException.
+     */
+    private void openWallpaperAndStyle() {
+        List<Intent> candidates = new ArrayList<>();
+        PackageManager pm = mContext.getPackageManager();
+        if (pm != null) {
+            Intent dressroomLaunch = pm.getLaunchIntentForPackage(SAMSUNG_DRESSROOM_PACKAGE);
+            if (dressroomLaunch != null) {
+                candidates.add(dressroomLaunch);
+            }
+        }
+        candidates.add(new Intent(SAMSUNG_WALLPAPER_SETTING_ACTION));
+        candidates.add(new Intent(Intent.ACTION_SET_WALLPAPER));
+        candidates.add(new Intent(Settings.ACTION_DISPLAY_SETTINGS));
+        safeStartActivityWithFallbacks(candidates.toArray(new Intent[0]));
     }
 
     /**
@@ -282,36 +348,38 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
             );
             mRelativeLinkCard.addButton(
                     mContext.getString(R.string.related_display_settings),
-                    v -> safeStartActivity(new Intent(Settings.ACTION_DISPLAY_SETTINGS))
+                    v -> safeStartActivityWithFallbacks(new Intent(Settings.ACTION_DISPLAY_SETTINGS))
             );
-
-            Intent samsungWallpaperIntent = new Intent("com.samsung.intent.action.WALLPAPER_SETTING");
-            if (samsungWallpaperIntent.resolveActivity(mContext.getPackageManager()) != null) {
-                mRelativeLinkCard.addButton(
-                        mContext.getString(R.string.related_wallpaper_and_style),
-                        v -> safeStartActivity(samsungWallpaperIntent)
-                );
-            }
-
-            Intent appDetailsIntent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    Uri.fromParts("package", mContext.getPackageName(), null));
-            if (appDetailsIntent.resolveActivity(mContext.getPackageManager()) != null) {
-                mRelativeLinkCard.addButton(
-                        mContext.getString(R.string.related_app_info),
-                        v -> safeStartActivity(appDetailsIntent)
-                );
-            }
+            mRelativeLinkCard.addButton(
+                    mContext.getString(R.string.related_wallpaper_and_style),
+                    v -> openWallpaperAndStyle()
+            );
+            mRelativeLinkCard.addButton(
+                    mContext.getString(R.string.related_app_info),
+                    v -> safeStartActivityWithFallbacks(new Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.fromParts("package", mContext.getPackageName(), null)))
+            );
 
             mRelativeLinkCard.show(this);
         }
     }
 
-    private void safeStartActivity(Intent intent) {
-        if (intent == null || mContext == null) return;
-        try {
-            startActivity(intent);
-        } catch (ActivityNotFoundException e) {
-            Toast.makeText(mContext, R.string.error_settings_unavailable, Toast.LENGTH_SHORT).show();
+    private void safeStartActivityWithFallbacks(Intent... intents) {
+        if (mContext == null || intents == null || intents.length == 0) return;
+        PackageManager pm = mContext.getPackageManager();
+        for (Intent intent : intents) {
+            if (intent == null) continue;
+            if (pm != null && intent.resolveActivity(pm) == null) {
+                continue;
+            }
+            try {
+                startActivity(intent);
+                return;
+            } catch (ActivityNotFoundException | SecurityException ignored) {
+                // Try the next safe fallback candidate
+            }
         }
+        Toast.makeText(mContext, R.string.error_settings_unavailable, Toast.LENGTH_SHORT).show();
     }
 }

@@ -24,6 +24,8 @@
     <string name="preference_trigger_time">"Time"</string>
     <string name="preference_live_wallpaper_title">"Activate automatic theme switching"</string>
     <string name="preference_live_wallpaper_summary">"Set DualWallpaper as your Live Wallpaper to switch automatically with Light/Dark mode without a background service."</string>
+    <string name="preference_exact_alarm_title">"Allow exact schedule timing"</string>
+    <string name="preference_exact_alarm_summary">"Grant Alarms &amp; reminders permission so scheduled wallpaper changes happen on time."</string>
 
     <string name="wallpaper_service_description">"Automatically switches your Home and Lock screen wallpapers between Light and Dark mode."</string>
 
@@ -36,6 +38,7 @@
     <string name="about_translations">"Translations"</string>
     <string name="about_source_code">"Source Code"</string>
     <string name="about_sponsor">"Sponsor"</string>
+    <string name="about_include_prereleases">"Include pre-release updates"</string>
 
     <string name="notification_title">"Wallpaper Service"</string>
     <string name="notification_description">"Click to hide this notification"</string>
@@ -53,6 +56,7 @@
     <string name="error_wallpaper_not_supported">"Your current wallpaper is not supported."</string>
     <string name="error_storage_permission_not_granted">"Storage permission not granted."</string>
     <string name="error_saving_wallpaper">"Error while saving wallpaper."</string>
+    <string name="error_unsupported_image_format">"This file format is not supported. Please select a standard image (JPG, PNG, WebP, HEIC, or AVIF)."</string>
     <string name="error_use_current_android13">"Android 13 and newer restrict reading the current system wallpaper. Please pick the image from your gallery instead."</string>
     <string name="error_no_browser">"No web browser found to open this link."</string>
     <string name="error_settings_unavailable">"Unable to open this settings screen on your device."</string>

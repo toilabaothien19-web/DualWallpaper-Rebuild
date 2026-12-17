@@ -20,7 +20,9 @@ import androidx.fragment.app.FragmentManager;
 import de.dlyt.yanndroid.dualwallpaper.R;
 import de.dlyt.yanndroid.dualwallpaper.ui.adapter.ViewPagerAdapter;
 import de.dlyt.yanndroid.dualwallpaper.ui.fragment.PreferencesFragment;
+import de.dlyt.yanndroid.dualwallpaper.utils.BitmapUtil;
 import de.dlyt.yanndroid.dualwallpaper.utils.TriggerUtil;
+import de.dlyt.yanndroid.dualwallpaper.utils.UiUtil;
 import de.dlyt.yanndroid.dualwallpaper.utils.WallpaperUtil;
 import dev.oneuiproject.oneui.layout.ToolbarLayout;
 import dev.oneuiproject.oneui.utils.ActivityUtils;
@@ -57,6 +59,7 @@ public class MainActivity extends AppCompatActivity {
         mAdapter = getPagerAdapter();
 
         ToolbarLayout toolbarLayout = findViewById(R.id.toolbarLayout);
+        UiUtil.applyEdgeToEdgeInsets(this, toolbarLayout);
         toolbarLayout.setNavigationButtonAsBack();
 
         // Idempotent sync: ensures alarms/live wallpaper stay consistent without causing reload loops.
@@ -180,7 +183,10 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onError(Exception e) {
                 if (!isFinishing() && !isDestroyed()) {
-                    Toast.makeText(MainActivity.this, R.string.error_saving_wallpaper, Toast.LENGTH_SHORT).show();
+                    int msgRes = (e instanceof BitmapUtil.UnsupportedImageFormatException)
+                            ? R.string.error_unsupported_image_format
+                            : R.string.error_saving_wallpaper;
+                    Toast.makeText(MainActivity.this, msgRes, Toast.LENGTH_SHORT).show();
                 }
             }
         });

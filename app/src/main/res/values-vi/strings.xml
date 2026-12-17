@@ -1,19 +1,60 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="theme_dark">"Tối"</string>
-    <string name="dialog_delete">"Xóa"</string>
     <string name="home_screen">"Màn hình chính"</string>
-    <string name="theme_light">"Sáng"</string>
     <string name="lock_screen">"Màn hình khóa"</string>
-    <string name="notification_description">"Nhấn để ẩn thông báo này"</string>
-    <string name="preference_time_next_day">"%s ngày tiếp theo"</string>
-    <string name="preference_preview_placeholder">"Chọn"</string>
-    <string name="related_service_notification">"Dịch vụ thông báo"</string>
-    <string name="preference_set_schedule">"Đặt lịch biểu"</string>
-    <string name="dialog_set_wallpaper_as">"Đặt hình nền làm"</string>
-    <string name="about_source_code">"Mã nguồn"</string>
-    <string name="about_translations">"Phiên dịch"</string>
+
+    <string name="theme_dark">"Tối"</string>
+    <string name="theme_light">"Sáng"</string>
+
     <string name="dialog_use_current">"Sử dụng hình nền hiện tại"</string>
+    <string name="dialog_gradient_color">"Màu chuyển sắc"</string>
+    <string name="dialog_delete">"Xóa"</string>
+    <string name="dialog_pick_new_image">"Chọn ảnh mới"</string>
+    <string name="dialog_plain_color">"Màu đơn sắc"</string>
+    <string name="dialog_set_wallpaper_as">"Đặt hình nền làm"</string>
+
+    <string name="preference_time_next_day">"%s ngày hôm sau"</string>
+    <string name="preference_preview_placeholder">"Chọn"</string>
+    <string name="preference_set_schedule">"Đặt lịch biểu"</string>
+    <string name="preference_trigger">"Kích hoạt đổi hình nền"</string>
+    <string name="preference_trigger_theme">"Giao diện thiết bị"</string>
+    <string name="preference_trigger_time">"Theo lịch biểu"</string>
+    <string name="preference_live_wallpaper_title">"Bật tự động đổi theo giao diện"</string>
+    <string name="preference_live_wallpaper_summary">"Đặt DualWallpaper làm hình nền động tĩnh để tự đổi Sáng/Tối mà không cần chạy dịch vụ nền."</string>
+    <string name="preference_exact_alarm_title">"Cho phép hẹn giờ chính xác"</string>
+    <string name="preference_exact_alarm_summary">"Cấp quyền Báo thức và lời nhắc để hình nền tự đổi đúng giờ đã hẹn."</string>
+
+    <string name="wallpaper_service_description">"Tự động chuyển đổi hình nền Màn hình chính và Màn hình khóa theo chế độ Sáng và Tối."</string>
+
+    <string name="related_display_settings">"Cài đặt màn hình"</string>
+    <string name="related_service_notification">"Thông báo dịch vụ"</string>
+    <string name="related_set_live_wallpaper">"Đặt dịch vụ hình nền"</string>
     <string name="related_wallpaper_and_style">"Hình nền và phong cách"</string>
+    <string name="related_app_info">"Thông tin ứng dụng"</string>
+
+    <string name="about_translations">"Bản dịch"</string>
+    <string name="about_source_code">"Mã nguồn"</string>
+    <string name="about_sponsor">"Ủng hộ tác giả gốc"</string>
+    <string name="about_include_prereleases">"Nhận thông báo bản thử nghiệm (Pre-release)"</string>
+
     <string name="notification_title">"Dịch vụ hình nền"</string>
+    <string name="notification_description">"Nhấn để ẩn thông báo này"</string>
+
+    <string name="crop_wallpaper_title">"Căn chỉnh hình nền"</string>
+    <string name="crop_wallpaper_hint">"Chụm để thu phóng và kéo để căn vị trí hình nền"</string>
+    <string name="crop_cancel">"Hủy"</string>
+    <string name="crop_reset">"Đặt lại"</string>
+    <string name="crop_done">"Xong"</string>
+
+    <string name="gradient_start_color">"Màu phía trên"</string>
+    <string name="gradient_end_color">"Màu phía dưới"</string>
+    <string name="gradient_random_colors">"Chọn màu ngẫu nhiên"</string>
+
+    <string name="error_wallpaper_not_supported">"Hình nền hiện tại không được hỗ trợ."</string>
+    <string name="error_storage_permission_not_granted">"Chưa được cấp quyền truy cập bộ nhớ."</string>
+    <string name="error_saving_wallpaper">"Đã xảy ra lỗi khi lưu hình nền."</string>
+    <string name="error_unsupported_image_format">"Định dạng tệp không được hỗ trợ. Vui lòng chọn ảnh tiêu chuẩn (JPG, PNG, WebP, HEIC hoặc AVIF)."</string>
+    <string name="error_use_current_android13">"Android 13 trở lên hạn chế đọc hình nền hệ thống hiện tại. Vui lòng chọn ảnh trực tiếp từ bộ sưu tập."</string>
+    <string name="error_no_browser">"Không tìm thấy trình duyệt web để mở liên kết này."</string>
+    <string name="error_settings_unavailable">"Không thể mở màn hình cài đặt này trên thiết bị của bạn."</string>
 </resources>

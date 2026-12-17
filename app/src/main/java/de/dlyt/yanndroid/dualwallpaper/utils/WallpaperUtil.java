@@ -153,16 +153,41 @@ public class WallpaperUtil {
 
         Preferences preferences = new Preferences(mContext);
         long stamp = file.lastModified();
-        if (!force && preferences.isAlreadyApplied(type, darkMode, stamp)) {
+        if (!force && !preferences.isPendingApply() && preferences.isAlreadyApplied(type, darkMode, stamp)) {
             return;
         }
 
+        // Always apply FLAG_SYSTEM and FLAG_LOCK in separate WallpaperManager calls for OEM ROM reliability.
         int which = type.home ? WallpaperManager.FLAG_SYSTEM : WallpaperManager.FLAG_LOCK;
+        boolean applied = false;
         try (InputStream inputStream = new FileInputStream(file)) {
             mWallpaperManager.setStream(inputStream, null, true, which);
+            applied = true;
+        } catch (IOException | RuntimeException streamError) {
+            Log.w(TAG, "setStream failed for " + type + ", falling back to setBitmap", streamError);
+            Bitmap fallbackBitmap = null;
+            try {
+                Point portraitSize = DeviceUtil.getPortraitDisplaySize(mContext);
+                fallbackBitmap = BitmapUtil.decodeSampledBitmapFromFile(
+                        file.getPath(), portraitSize.x, portraitSize.y);
+                if (fallbackBitmap != null) {
+                    mWallpaperManager.setBitmap(fallbackBitmap, null, true, which);
+                    applied = true;
+                }
+            } catch (IOException | RuntimeException bitmapError) {
+                Log.e(TAG, "Fallback setBitmap also failed for " + type, bitmapError);
+            } finally {
+                if (fallbackBitmap != null && !fallbackBitmap.isRecycled()) {
+                    fallbackBitmap.recycle();
+                }
+            }
+        }
+
+        if (applied) {
             preferences.markApplied(type, darkMode, stamp);
-        } catch (IOException | RuntimeException e) {
-            Log.e(TAG, "Failed to apply wallpaper for " + type, e);
+        } else {
+            // Keep state un-committed so ACTION_USER_UNLOCKED or the next trigger retries safely.
+            preferences.setPendingApply(true);
         }
     }
 

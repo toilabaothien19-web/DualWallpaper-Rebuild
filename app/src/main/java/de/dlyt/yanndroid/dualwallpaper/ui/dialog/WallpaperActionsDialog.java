@@ -50,25 +50,53 @@ public class WallpaperActionsDialog {
         this.mType = type;
         this.mCallback = callback;
 
+        boolean canUseCurrent = DeviceUtil.isLegacyStoragePermissionSupported();
+        CharSequence[] items = canUseCurrent
+                ? new CharSequence[]{
+                        mContext.getString(R.string.dialog_pick_new_image),
+                        mContext.getString(R.string.dialog_use_current),
+                        mContext.getString(R.string.dialog_plain_color),
+                        mContext.getString(R.string.dialog_gradient_color)
+                }
+                : new CharSequence[]{
+                        mContext.getString(R.string.dialog_pick_new_image),
+                        mContext.getString(R.string.dialog_plain_color),
+                        mContext.getString(R.string.dialog_gradient_color)
+                };
+
         AlertDialog.Builder dialogBuilder = new AlertDialog.Builder(mContext)
                 .setTitle(mContext.getString(R.string.dialog_type_name_separator,
                         type.home ? mContext.getString(R.string.home_screen) : mContext.getString(R.string.lock_screen),
                         type.light ? mContext.getString(R.string.theme_light) : mContext.getString(R.string.theme_dark)))
                 .setNegativeButton(dev.oneuiproject.oneui.design.R.string.oui_common_cancel, null)
-                .setItems(R.array.select_dialog_actions, (dialog, which) -> {
-                    switch (which) {
-                        case 0:
-                            actionPickNew();
-                            break;
-                        case 1:
-                            actionUseCurrent();
-                            break;
-                        case 2:
-                            actionPlainColor();
-                            break;
-                        case 3:
-                            actionGradientColor();
-                            break;
+                .setItems(items, (dialog, which) -> {
+                    if (canUseCurrent) {
+                        switch (which) {
+                            case 0:
+                                actionPickNew();
+                                break;
+                            case 1:
+                                actionUseCurrent();
+                                break;
+                            case 2:
+                                actionPlainColor();
+                                break;
+                            case 3:
+                                actionGradientColor();
+                                break;
+                        }
+                    } else {
+                        switch (which) {
+                            case 0:
+                                actionPickNew();
+                                break;
+                            case 1:
+                                actionPlainColor();
+                                break;
+                            case 2:
+                                actionGradientColor();
+                                break;
+                        }
                     }
                 });
 
@@ -147,12 +175,12 @@ public class WallpaperActionsDialog {
         int requestCode = MainActivity.PICKER_REQUEST_CODE + mType.index;
         try {
             activity.startActivityForResult(intent, requestCode);
-        } catch (ActivityNotFoundException e) {
+        } catch (ActivityNotFoundException | SecurityException e) {
             Intent fallback = new Intent(Intent.ACTION_GET_CONTENT);
             fallback.setType("image/*");
             try {
                 activity.startActivityForResult(fallback, requestCode);
-            } catch (ActivityNotFoundException ex) {
+            } catch (ActivityNotFoundException | SecurityException ex) {
                 Toast.makeText(mContext, R.string.error_saving_wallpaper, Toast.LENGTH_SHORT).show();
             }
         }

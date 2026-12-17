@@ -21,6 +21,8 @@ public class Preferences {
 
     private static final String KEY_LAST_APPLIED_PREFIX = "last_applied_stamp_";
     private static final String KEY_LAST_APPLIED_DARK_PREFIX = "last_applied_dark_";
+    private static final String KEY_PENDING_APPLY = "pending_wallpaper_apply";
+    private static final String KEY_INCLUDE_PRERELEASES = "update_include_prereleases";
 
     private final Context mContext;
     private final SharedPreferences mSharedPreferences;
@@ -58,6 +60,22 @@ public class Preferences {
                 .apply();
     }
 
+    public boolean isPendingApply() {
+        return mSharedPreferences.getBoolean(KEY_PENDING_APPLY, false);
+    }
+
+    public void setPendingApply(boolean pending) {
+        mSharedPreferences.edit().putBoolean(KEY_PENDING_APPLY, pending).apply();
+    }
+
+    public boolean isIncludePrereleases() {
+        return mSharedPreferences.getBoolean(KEY_INCLUDE_PRERELEASES, true);
+    }
+
+    public void setIncludePrereleases(boolean include) {
+        mSharedPreferences.edit().putBoolean(KEY_INCLUDE_PRERELEASES, include).apply();
+    }
+
     /**
      * Returns whether Dark Mode wallpaper should currently be active according to the selected trigger.
      */
@@ -85,6 +103,7 @@ public class Preferences {
         mSharedPreferences.edit()
                 .putLong(KEY_LAST_APPLIED_PREFIX + slot, fileLastModified)
                 .putInt(KEY_LAST_APPLIED_DARK_PREFIX + slot, darkMode ? 1 : 0)
+                .putBoolean(KEY_PENDING_APPLY, false)
                 .apply();
     }
 

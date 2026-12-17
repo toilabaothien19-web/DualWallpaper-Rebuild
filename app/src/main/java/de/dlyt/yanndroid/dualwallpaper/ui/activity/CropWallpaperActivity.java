@@ -23,6 +23,7 @@ import de.dlyt.yanndroid.dualwallpaper.R;
 import de.dlyt.yanndroid.dualwallpaper.ui.view.CropImageView;
 import de.dlyt.yanndroid.dualwallpaper.utils.BitmapUtil;
 import de.dlyt.yanndroid.dualwallpaper.utils.DeviceUtil;
+import de.dlyt.yanndroid.dualwallpaper.utils.UiUtil;
 import de.dlyt.yanndroid.dualwallpaper.utils.WallpaperUtil.WallpaperType;
 import dev.oneuiproject.oneui.layout.ToolbarLayout;
 
@@ -74,6 +75,7 @@ public class CropWallpaperActivity extends AppCompatActivity {
         }
 
         ToolbarLayout toolbarLayout = findViewById(R.id.crop_toolbar_layout);
+        UiUtil.applyEdgeToEdgeInsets(this, toolbarLayout);
         toolbarLayout.setNavigationButtonAsBack();
         toolbarLayout.setNavigationButtonOnClickListener(v -> {
             setResult(RESULT_CANCELED);
@@ -138,7 +140,10 @@ public class CropWallpaperActivity extends AppCompatActivity {
                 MAIN_HANDLER.post(() -> {
                     if (isFinishing() || isDestroyed()) return;
                     mProgressBar.setVisibility(View.GONE);
-                    Toast.makeText(this, R.string.error_saving_wallpaper, Toast.LENGTH_SHORT).show();
+                    int msgRes = (e instanceof BitmapUtil.UnsupportedImageFormatException)
+                            ? R.string.error_unsupported_image_format
+                            : R.string.error_saving_wallpaper;
+                    Toast.makeText(this, msgRes, Toast.LENGTH_SHORT).show();
                     setResult(RESULT_CANCELED);
                     finish();
                 });

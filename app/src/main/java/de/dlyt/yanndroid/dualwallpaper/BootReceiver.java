@@ -45,25 +45,28 @@ public class BootReceiver extends BroadcastReceiver {
             }
         };
 
+        boolean forceApply = preferences.isPendingApply() || Intent.ACTION_USER_UNLOCKED.equals(action);
+
         if (preferences.changeWithTheme()) {
             // DualWallpaperService is automatically bound by WallpaperManagerService on boot;
             // never launch a Foreground Service from BootReceiver.
             boolean isDark = ThemeTrigger.isNowDark(appContext);
             if (ThemeTrigger.isWallpaperServiceActive(appContext)) {
                 DualWallpaperService.requestRefresh(appContext);
-                new WallpaperUtil(appContext).applyLockWallpaperAsync(isDark, false, finish);
+                new WallpaperUtil(appContext).applyLockWallpaperAsync(isDark, forceApply, finish);
             } else {
-                new WallpaperUtil(appContext).applyWallpapersAsync(isDark, false, finish);
+                new WallpaperUtil(appContext).applyWallpapersAsync(isDark, forceApply, finish);
             }
         } else {
             TimeTrigger.scheduleAlarms(appContext);
             boolean isDark = TimeTrigger.isNowDark(preferences);
-            new WallpaperUtil(appContext).applyWallpapersAsync(isDark, false, finish);
+            new WallpaperUtil(appContext).applyWallpapersAsync(isDark, forceApply, finish);
         }
     }
 
     private static boolean isSupportedAction(String action) {
         if (Intent.ACTION_BOOT_COMPLETED.equals(action)
+                || Intent.ACTION_USER_UNLOCKED.equals(action)
                 || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)
                 || Intent.ACTION_TIME_CHANGED.equals(action)
                 || Intent.ACTION_TIMEZONE_CHANGED.equals(action)

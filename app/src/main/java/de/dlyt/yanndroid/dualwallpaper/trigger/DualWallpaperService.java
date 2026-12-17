@@ -10,6 +10,8 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.service.wallpaper.WallpaperService;
 import android.util.Log;
 import android.view.Surface;
@@ -44,6 +46,7 @@ import de.dlyt.yanndroid.dualwallpaper.utils.WallpaperUtil.WallpaperType;
 public class DualWallpaperService extends WallpaperService {
 
     private static final String TAG = "DualWallpaperService";
+    private static final long CONFIG_DEBOUNCE_MS = 300L;
 
     private static final int FALLBACK_LIGHT_COLOR = Color.parseColor("#F5F6F8");
     private static final int FALLBACK_DARK_COLOR = Color.parseColor("#121212");
@@ -51,6 +54,7 @@ public class DualWallpaperService extends WallpaperService {
     private static final Set<DualWallpaperEngine> ACTIVE_ENGINES = new CopyOnWriteArraySet<>();
     private static volatile WeakReference<DualWallpaperService> sRunningInstance = new WeakReference<>(null);
 
+    private final Handler mMainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService mRenderExecutor = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "DualWallpaper-Render");
         t.setPriority(Thread.NORM_PRIORITY);
@@ -59,7 +63,20 @@ public class DualWallpaperService extends WallpaperService {
 
     private Preferences mPreferences;
     private WallpaperUtil mWallpaperUtil;
-    private boolean mLastConfigDark;
+    private boolean mLastAppliedDark;
+    private boolean mPendingDark;
+    private final Runnable mApplyThemeChangeRunnable = () -> {
+        if (mPendingDark == mLastAppliedDark) {
+            return;
+        }
+        mLastAppliedDark = mPendingDark;
+        if (mPreferences != null && mPreferences.isEnabled() && mPreferences.changeWithTheme()) {
+            refreshAllEngines(false);
+            if (mWallpaperUtil != null) {
+                mWallpaperUtil.applyLockWallpaperAsync(mLastAppliedDark, false, null);
+            }
+        }
+    };
 
     /**
      * Immediately refreshes all live Engine surfaces when a wallpaper file, trigger mode,
@@ -78,7 +95,8 @@ public class DualWallpaperService extends WallpaperService {
         sRunningInstance = new WeakReference<>(this);
         mPreferences = new Preferences(this);
         mWallpaperUtil = new WallpaperUtil(this);
-        mLastConfigDark = ThemeTrigger.isNowDark(getResources().getConfiguration());
+        mLastAppliedDark = ThemeTrigger.isNowDark(getResources().getConfiguration());
+        mPendingDark = mLastAppliedDark;
 
         // Ensure independent Lock Screen stays synchronized with current active mode on service bind.
         if (mPreferences.isEnabled()) {
@@ -89,6 +107,7 @@ public class DualWallpaperService extends WallpaperService {
 
     @Override
     public void onDestroy() {
+        mMainHandler.removeCallbacks(mApplyThemeChangeRunnable);
         ACTIVE_ENGINES.clear();
         sRunningInstance.clear();
         mRenderExecutor.shutdownNow();
@@ -104,17 +123,12 @@ public class DualWallpaperService extends WallpaperService {
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         boolean newDark = ThemeTrigger.isNowDark(newConfig);
-        if (newDark == mLastConfigDark) {
+        mPendingDark = newDark;
+        mMainHandler.removeCallbacks(mApplyThemeChangeRunnable);
+        if (newDark == mLastAppliedDark) {
             return;
         }
-        mLastConfigDark = newDark;
-
-        if (mPreferences != null && mPreferences.isEnabled() && mPreferences.changeWithTheme()) {
-            refreshAllEngines(false);
-            if (mWallpaperUtil != null) {
-                mWallpaperUtil.applyLockWallpaperAsync(newDark, false, null);
-            }
-        }
+        mMainHandler.postDelayed(mApplyThemeChangeRunnable, CONFIG_DEBOUNCE_MS);
     }
 
     @Override

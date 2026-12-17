@@ -34,4 +34,10 @@
         android:summary="@string/not_set"
         app:title="@string/preference_set_schedule" />
 
+    <Preference
+        android:key="exact_alarm_status"
+        android:summary="@string/preference_exact_alarm_summary"
+        android:title="@string/preference_exact_alarm_title"
+        app:isPreferenceVisible="false" />
+
 </PreferenceScreen>

@@ -5,6 +5,7 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
+import android.graphics.ImageDecoder;
 import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
@@ -14,12 +15,21 @@ import android.graphics.RectF;
 import android.graphics.Shader;
 import android.media.ExifInterface;
 import android.net.Uri;
+import android.os.Build;
+import android.util.Size;
 
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Locale;
 
 public class BitmapUtil {
+
+    public static class UnsupportedImageFormatException extends IOException {
+        public UnsupportedImageFormatException(String message) {
+            super(message);
+        }
+    }
 
     public static Bitmap plainColor(Point size, int color) {
         int width = Math.max(1, size != null ? size.x : 1);
@@ -45,6 +55,55 @@ public class BitmapUtil {
     }
 
     /**
+     * Returns true if the MIME type represents a supported raster image format (JPEG, PNG, WebP,
+     * HEIC/HEIF, AVIF, BMP, GIF, etc.) and explicitly rejects vector/document/media formats such
+     * as SVG, XML, PDF, audio, or video. Null MIME types are allowed to proceed to header decoding.
+     */
+    public static boolean isSupportedRasterMimeType(String mimeType) {
+        if (mimeType == null || mimeType.trim().isEmpty()) {
+            return true;
+        }
+        String normalized = mimeType.trim().toLowerCase(Locale.ROOT);
+        int semicolon = normalized.indexOf(';');
+        if (semicolon >= 0) {
+            normalized = normalized.substring(0, semicolon).trim();
+        }
+        if (!normalized.startsWith("image/")) {
+            return false;
+        }
+        return !normalized.contains("svg") && !normalized.contains("xml");
+    }
+
+    /**
+     * Pure JVM-testable helper computing downsampled {width, height} fitting within
+     * (maxWidth, maxHeight) while preserving aspect ratio and never upscaling.
+     */
+    public static int[] computeDownsampledDimensions(int srcWidth, int srcHeight, int maxWidth, int maxHeight) {
+        if (srcWidth <= 0 || srcHeight <= 0) {
+            return new int[]{Math.max(1, maxWidth), Math.max(1, maxHeight)};
+        }
+        if (maxWidth <= 0 || maxHeight <= 0) {
+            return new int[]{srcWidth, srcHeight};
+        }
+        if (srcWidth <= maxWidth && srcHeight <= maxHeight) {
+            return new int[]{srcWidth, srcHeight};
+        }
+        float scale = Math.min((float) maxWidth / (float) srcWidth, (float) maxHeight / (float) srcHeight);
+        int outW = Math.max(1, Math.round(srcWidth * scale));
+        int outH = Math.max(1, Math.round(srcHeight * scale));
+        return new int[]{outW, outH};
+    }
+
+    /**
+     * Computes target dimensions for ImageDecoder.setTargetSize() that fit within (maxWidth, maxHeight)
+     * while preserving aspect ratio and never upscaling small source images.
+     */
+    public static Point computeDownsampledSize(int srcWidth, int srcHeight, int maxWidth, int maxHeight) {
+        int[] dims = computeDownsampledDimensions(srcWidth, srcHeight, maxWidth, maxHeight);
+        return new Point(dims[0], dims[1]);
+    }
+
+    /**
      * Calculates the largest power-of-two inSampleSize that keeps both decoded dimensions
      * greater than or equal to the requested target dimensions.
      */
@@ -64,12 +123,11 @@ public class BitmapUtil {
     }
 
     /**
-     * Computes a center-crop source Rect inside (srcWidth x srcHeight) matching the aspect ratio
-     * of (dstWidth x dstHeight), preventing wide overhang and scrollable-wallpaper distortion.
+     * Pure JVM-testable helper returning {left, top, right, bottom} for a center-crop rectangle.
      */
-    public static Rect computeCenterCropRect(int srcWidth, int srcHeight, int dstWidth, int dstHeight) {
+    public static int[] computeCenterCropBounds(int srcWidth, int srcHeight, int dstWidth, int dstHeight) {
         if (srcWidth <= 0 || srcHeight <= 0 || dstWidth <= 0 || dstHeight <= 0) {
-            return new Rect(0, 0, Math.max(1, srcWidth), Math.max(1, srcHeight));
+            return new int[]{0, 0, Math.max(1, srcWidth), Math.max(1, srcHeight)};
         }
 
         float srcAspect = (float) srcWidth / (float) srcHeight;
@@ -78,25 +136,34 @@ public class BitmapUtil {
         if (srcAspect > dstAspect) {
             int cropWidth = Math.max(1, Math.min(srcWidth, Math.round(srcHeight * dstAspect)));
             int left = Math.max(0, (srcWidth - cropWidth) / 2);
-            return new Rect(left, 0, left + cropWidth, srcHeight);
+            return new int[]{left, 0, left + cropWidth, srcHeight};
         } else {
             int cropHeight = Math.max(1, Math.min(srcHeight, Math.round(srcWidth / dstAspect)));
             int top = Math.max(0, (srcHeight - cropHeight) / 2);
-            return new Rect(0, top, srcWidth, top + cropHeight);
+            return new int[]{0, top, srcWidth, top + cropHeight};
         }
     }
 
     /**
-     * Converts a normalized crop rectangle [0..1] into clamped pixel coordinates.
+     * Computes a center-crop source Rect inside (srcWidth x srcHeight) matching the aspect ratio
+     * of (dstWidth x dstHeight), preventing wide overhang and scrollable-wallpaper distortion.
      */
-    public static Rect computeNormalizedCropRect(int srcWidth, int srcHeight, RectF normalized) {
-        if (normalized == null || srcWidth <= 0 || srcHeight <= 0) {
-            return new Rect(0, 0, Math.max(1, srcWidth), Math.max(1, srcHeight));
+    public static Rect computeCenterCropRect(int srcWidth, int srcHeight, int dstWidth, int dstHeight) {
+        int[] b = computeCenterCropBounds(srcWidth, srcHeight, dstWidth, dstHeight);
+        return new Rect(b[0], b[1], b[2], b[3]);
+    }
+
+    /**
+     * Pure JVM-testable helper converting clamped normalized [0..1] crop coordinates into {left, top, right, bottom}.
+     */
+    public static int[] computeNormalizedCropBounds(int srcWidth, int srcHeight, float leftIn, float topIn, float rightIn, float bottomIn) {
+        if (srcWidth <= 0 || srcHeight <= 0) {
+            return new int[]{0, 0, Math.max(1, srcWidth), Math.max(1, srcHeight)};
         }
-        float leftF = Math.max(0f, Math.min(1f, normalized.left));
-        float topF = Math.max(0f, Math.min(1f, normalized.top));
-        float rightF = Math.max(leftF, Math.min(1f, normalized.right));
-        float bottomF = Math.max(topF, Math.min(1f, normalized.bottom));
+        float leftF = Math.max(0f, Math.min(1f, leftIn));
+        float topF = Math.max(0f, Math.min(1f, topIn));
+        float rightF = Math.max(leftF, Math.min(1f, rightIn));
+        float bottomF = Math.max(topF, Math.min(1f, bottomIn));
 
         int left = Math.round(leftF * srcWidth);
         int top = Math.round(topF * srcHeight);
@@ -108,7 +175,19 @@ public class BitmapUtil {
         if (left >= srcWidth) left = Math.max(0, srcWidth - 1);
         if (top >= srcHeight) top = Math.max(0, srcHeight - 1);
 
-        return new Rect(left, top, right, bottom);
+        return new int[]{left, top, right, bottom};
+    }
+
+    /**
+     * Converts a normalized crop rectangle [0..1] into clamped pixel coordinates.
+     */
+    public static Rect computeNormalizedCropRect(int srcWidth, int srcHeight, RectF normalized) {
+        if (normalized == null || srcWidth <= 0 || srcHeight <= 0) {
+            return new Rect(0, 0, Math.max(1, srcWidth), Math.max(1, srcHeight));
+        }
+        int[] b = computeNormalizedCropBounds(srcWidth, srcHeight,
+                normalized.left, normalized.top, normalized.right, normalized.bottom);
+        return new Rect(b[0], b[1], b[2], b[3]);
     }
 
     /**
@@ -203,11 +282,57 @@ public class BitmapUtil {
     }
 
     /**
-     * Decodes an image Uri off the main thread with EXIF orientation normalization and inSampleSize
-     * downsampling, returning an oriented bitmap suitable for preview/cropping or final wallpaper output.
+     * Decodes an image Uri off the main thread with MIME validation, EXIF orientation normalization,
+     * and downsampling. Uses ImageDecoder on API 28+ for full HEIC/AVIF/WebP/HDR/EXIF support,
+     * falling back safely to two-pass BitmapFactory + ExifInterface on API 26–27 or exotic providers.
      */
     public static Bitmap decodeSampledOrientedFromUri(Context context, Uri uri, int maxWidth, int maxHeight) throws IOException {
+        if (context == null || uri == null) {
+            throw new IOException("Invalid context or image URI");
+        }
         ContentResolver resolver = context.getContentResolver();
+        String mimeType = null;
+        try {
+            mimeType = resolver.getType(uri);
+        } catch (RuntimeException ignored) {
+        }
+        if (!isSupportedRasterMimeType(mimeType)) {
+            throw new UnsupportedImageFormatException("Unsupported MIME type: " + mimeType);
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            try {
+                ImageDecoder.Source source = ImageDecoder.createSource(resolver, uri);
+                Bitmap decoded = ImageDecoder.decodeBitmap(source, (decoder, info, src) -> {
+                    String headerMime = info.getMimeType();
+                    if (!isSupportedRasterMimeType(headerMime)) {
+                        throw new IllegalArgumentException("Unsupported image MIME: " + headerMime);
+                    }
+                    decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+                    decoder.setMemorySizePolicy(ImageDecoder.MEMORY_POLICY_DEFAULT);
+                    Size size = info.getSize();
+                    if (size.getWidth() > 0 && size.getHeight() > 0) {
+                        Point target = computeDownsampledSize(size.getWidth(), size.getHeight(), maxWidth, maxHeight);
+                        decoder.setTargetSize(target.x, target.y);
+                    }
+                });
+                if (decoded != null) {
+                    return decoded;
+                }
+            } catch (IllegalArgumentException e) {
+                if (e.getMessage() != null && e.getMessage().startsWith("Unsupported image MIME")) {
+                    throw new UnsupportedImageFormatException(e.getMessage());
+                }
+                // Fall through to legacy BitmapFactory path
+            } catch (IOException | RuntimeException ignored) {
+                // Fall through to legacy BitmapFactory path
+            }
+        }
+
+        return decodeWithBitmapFactory(resolver, uri, maxWidth, maxHeight);
+    }
+
+    private static Bitmap decodeWithBitmapFactory(ContentResolver resolver, Uri uri, int maxWidth, int maxHeight) throws IOException {
         int orientation = readExifOrientation(resolver, uri);
 
         BitmapFactory.Options bounds = new BitmapFactory.Options();
@@ -219,8 +344,11 @@ public class BitmapUtil {
             BitmapFactory.decodeStream(boundsStream, null, bounds);
         }
 
+        if (!isSupportedRasterMimeType(bounds.outMimeType)) {
+            throw new UnsupportedImageFormatException("Unsupported MIME type: " + bounds.outMimeType);
+        }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
-            throw new IOException("Unable to decode image bounds");
+            throw new UnsupportedImageFormatException("Unable to decode image bounds");
         }
 
         int targetW = isExifSwappingDimensions(orientation) ? maxHeight : maxWidth;
