@@ -38,10 +38,10 @@ import de.dlyt.yanndroid.dualwallpaper.Preferences;
  */
 public class GitHubUpdater {
 
-    public static final String REPO_URL = "https://github.com/toilabaothien19-web/DualWallpaper";
+    public static final String REPO_URL = "https://github.com/toilabaothien19-web/DualWallpaper-Rebuild";
     public static final String RELEASES_PAGE_URL = REPO_URL + "/releases";
     private static final String RELEASES_API_URL =
-            "https://api.github.com/repos/toilabaothien19-web/DualWallpaper/releases?per_page=10";
+            "https://api.github.com/repos/toilabaothien19-web/DualWallpaper-Rebuild/releases?per_page=10";
 
     public static final long CACHE_TTL_MS = 12L * 60L * 60L * 1000L;
     private static final String UPDATES_CACHE_SUBDIR = "updates";
@@ -150,13 +150,9 @@ public class GitHubUpdater {
         UPDATE_EXECUTOR.execute(() -> {
             HttpURLConnection connection = null;
             try {
-                URL url = new URL(RELEASES_API_URL);
-                connection = (HttpURLConnection) url.openConnection();
-                connection.setRequestMethod("GET");
-                connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
-                connection.setReadTimeout(READ_TIMEOUT_MS);
-                connection.setRequestProperty("Accept", "application/vnd.github+json");
-                connection.setRequestProperty("User-Agent", "DualWallpaper-Rebuild/" + currentVersion);
+                connection = openFollowingRedirects(RELEASES_API_URL,
+                        "application/vnd.github+json",
+                        "DualWallpaper-Rebuild/" + currentVersion);
 
                 int code = connection.getResponseCode();
                 if (code < 200 || code >= 300) {
@@ -359,13 +355,23 @@ public class GitHubUpdater {
     }
 
     private static HttpURLConnection openFollowingRedirects(String urlString) throws IOException {
+        return openFollowingRedirects(urlString, null, "DualWallpaper-Rebuild");
+    }
+
+    private static HttpURLConnection openFollowingRedirects(String urlString,
+                                                            @Nullable String acceptHeader,
+                                                            String userAgent) throws IOException {
         URL currentUrl = new URL(urlString);
         for (int i = 0; i <= MAX_REDIRECTS; i++) {
             HttpURLConnection conn = (HttpURLConnection) currentUrl.openConnection();
+            conn.setRequestMethod("GET");
             conn.setInstanceFollowRedirects(false);
             conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
             conn.setReadTimeout(READ_TIMEOUT_MS);
-            conn.setRequestProperty("User-Agent", "DualWallpaper-Rebuild");
+            if (acceptHeader != null) {
+                conn.setRequestProperty("Accept", acceptHeader);
+            }
+            conn.setRequestProperty("User-Agent", userAgent);
 
             int code = conn.getResponseCode();
             if (code == HttpURLConnection.HTTP_MOVED_PERM
