@@ -1,0 +1,51 @@
+name: Publish DualWallpaper Rebuild Pre-release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  prerelease:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      - name: Run unit tests and build Debug & Release APKs
+        run: ./gradlew clean testDebugUnitTest assembleDebug assembleRelease --stacktrace
+
+      - name: Rename APKs
+        run: |
+          mkdir -p dist
+          TAG="${GITHUB_REF_NAME}"
+          cp app/build/outputs/apk/debug/*.apk "dist/DualWallpaper-Rebuild-${TAG}-debug.apk"
+          cp app/build/outputs/apk/release/*.apk "dist/DualWallpaper-Rebuild-${TAG}-release-unsigned.apk"
+          ls -lh dist/
+
+      - name: Create GitHub pre-release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" dist/*.apk \
+            --repo "${GITHUB_REPOSITORY}" \
+            --prerelease \
+            --verify-tag \
+            --title "DualWallpaper Rebuild ${GITHUB_REF_NAME#v} (Pre-release)" \
+            --notes-file docs/RELEASE_NOTES.md

@@ -1,4 +1,4 @@
-# DualWallpaper Reborn v2.1.0 — Release Notes
+# DualWallpaper Rebuild v0.1.0 (Pre-release) — Release Notes
 
 Fork continuation of [Yanndroid/DualWallpaper](https://github.com/Yanndroid/DualWallpaper) `v2.0.2` (MIT License).
 
