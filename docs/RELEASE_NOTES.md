@@ -1,38 +1,22 @@
-# DualWallpaper Rebuild v0.1.0 (Pre-release) — Release Notes
+# DualWallpaper Rebuild v0.2.0 (Pre-release) — Release Notes
 
-Fork continuation of [Yanndroid/DualWallpaper](https://github.com/Yanndroid/DualWallpaper) `v2.0.2` (MIT License).
+Bản tiền phát hành `v0.2.0` tiếp nối từ `v0.1.0` (fork MIT của [Yanndroid/DualWallpaper](https://github.com/Yanndroid/DualWallpaper)).
 
-## Highlights
+## Điểm nổi bật trong v0.2.0
 
-### 1. Eliminated Persistent Foreground Service & Samsung Active Apps Entry
-- Replaced the legacy persistent `ThemeTrigger` Foreground Service and separate `:ws` process with **`DualWallpaperService`**, an event-driven, system-bound Android `WallpaperService`.
-- Removed `FOREGROUND_SERVICE` and `POST_NOTIFICATIONS` permissions and persistent service notifications.
-- DualWallpaper no longer appears in Samsung One UI's **Active apps** / Android 13+ Task Manager.
-- Preserved all **4 independent wallpaper profiles** (Light Home, Dark Home, Light Lock, Dark Lock): Home Screen renders on `DualWallpaperService` (0 FPS when idle), while Lock Screen updates independently via `WallpaperManager.FLAG_LOCK` (and stays untouched if left empty, preserving Samsung Dynamic Lock Screen).
-- Added `onComputeColors()` / `notifyColorsChanged()` (API 27+) and `android:supportsMultipleDisplays="true"` for Material You colors and Galaxy Z Fold/Flip displays.
+### 1. Tương thích Android 15–16 & Samsung One UI 7–8+
+- Nâng cấp **AGP 8.7.3**, **Gradle 8.9**, **`compileSdk 35`**, **`targetSdk 35`** (giữ `minSdk 26` — tương thích Android 8.0 đến Android 16 trên Samsung One UI và các hãng Android khác).
+- Bổ sung xử lý `WindowInsets` edge-to-edge riêng cho API 35–36 kèm tự động chỉnh độ tương phản icon thanh trạng thái/điều hướng, không đè nội dung trên màn hình đục lỗ.
+- Sửa triệt để lỗi crash nút **"Hình nền và phong cách"** trên One UI 7/8+: chỉ hiển thị liên kết khi `com.samsung.intent.action.WALLPAPER_SETTING` thực sự công khai và không bị khóa quyền hệ thống; tự động ẩn gọn trên One UI 7/8+ và máy ngoài Samsung, không gây crash hay mở nhầm ứng dụng khác.
 
-### 2. Built-in Wallpaper Cropper & Image Pipeline Overhaul
-- Added pure-Java One UI **`CropWallpaperActivity`** with pinch-to-zoom, drag, double-tap reset, and exact screen-aspect framing (addresses Upstream Issues #8 and #28).
-- Added automatic EXIF orientation correction so portrait camera photos are never saved sideways.
-- Added two-pass `inSampleSize` downsampling, background serialized I/O, atomic file writes, and proper bitmap recycling to prevent OOM crashes on high-megapixel Samsung photos.
-- Adopted Android 13+ Photo Picker (`ACTION_PICK_IMAGES`) and `ACTION_OPEN_DOCUMENT` — removed unnecessary launch-time storage permission prompts.
-- Added Gallery Share (`ACTION_SEND`) support alongside "Set wallpaper as" (`ACTION_ATTACH_DATA`).
+### 2. Gia cố độ ổn định hình nền & xử lý ảnh
+- Chống lỗi phóng to/xoay sai khi đổi ảnh lúc đang xoay ngang (chơi game / xem video) nhờ lấy độ phân giải dọc gốc từ `Display.Mode` vật lý.
+- Bổ sung fallback `WallpaperManager.setBitmap()` khi OEM ROM gặp lỗi `setStream()`, cam kết trạng thái nguyên tử và tự thử lại khi nhận `ACTION_USER_UNLOCKED` (Direct Boot).
+- Thêm debounce `300ms` chống vòng lặp Material You / Dynamic Color trong `DualWallpaperService`, và thêm lối tắt mở trang cấp quyền `SCHEDULE_EXACT_ALARM` cho chế độ hẹn giờ trên Android 12+.
+- Nâng cấp giải mã ảnh lên **`ImageDecoder` (API 28+)** hỗ trợ tốt `HEIC`, `AVIF`, `WebP`, tự xoay EXIF và lọc chặn định dạng không phải ảnh raster (`SVG`, `PDF`, video).
+- Ẩn gọn mục `"Sử dụng hình nền hiện tại"` vốn bị hệ thống chặn trên Android 13+.
 
-### 3. Critical Bug Fixes & Reliability
-- Fixed P0 `0×0` `IllegalArgumentException` crash in `ViewPagerAdapter` before initial layout.
-- Fixed P0 `NullPointerException` in `MainActivity` when launched with a `null` intent action.
-- Fixed fragment recreation state loss on Dark Mode switch / process death.
-- Fixed `TimeTrigger` off-by-one `<` dark-schedule start boundary bug (`[startTime, endTime)`).
-- Upgraded `TimeTrigger` from inexact `setRepeating()` to Doze-resilient single-shot `setExactAndAllowWhileIdle()` (with safe `setAndAllowWhileIdle()` fallback on Android 14+) and `goAsync()` background execution.
-- Added `TIME_SET`, `TIMEZONE_CHANGED`, and exact-alarm permission recovery in `BootReceiver`, while fixing Direct-Boot crash and unfiltered `PACKAGE_REPLACED` wakeups.
-- Fixed `MainActivity` Android 12+ Material You reload loop (Upstream #9) via idempotent applied-state tracking.
-- Fixed 12-hour schedule summary formatting bug in `PreferencesFragment`.
-- Improved Android 13+ "Use current" error handling (Upstream #20).
-
-### 4. Build, Privacy & Independence
-- Fixed broken out-of-the-box Gradle build (removed missing external POEditor script).
-- Removed proprietary Google Play In-App Update SDK (`PlayUpdater`) and `ACCESS_NETWORK_STATE` permission for 100% offline, F-Droid / independent APK distribution (Upstream #18).
-- Modernized to Gradle `8.8`, AGP `8.5.2`, `targetSdk 34`, `io.github.oneuiproject:design:1.2.6`, and added JUnit regression tests.
-
-## Upgrade Compatibility
-- Keeps package ID `de.dlyt.yanndroid.dualwallpaper`, all existing `SharedPreferences` keys, and all 4 wallpaper file paths intact — existing users upgrading from `v2.0.2` keep all configured wallpapers and schedules automatically.
+### 3. Cập nhật qua GitHub Releases & Việt hóa 100%
+- Tích hợp `GitHubUpdater` nhẹ cho repo `toilabaothien19-web/DualWallpaper-Rebuild`: tự kiểm tra nền mỗi 12 giờ, hiện badge `N` chuẩn One UI trên nút `(i)`, hỗ trợ chọn nhận Pre-release, xem changelog, bỏ qua phiên bản và mở link tải `.apk` trực tiếp qua trình duyệt an toàn (không xin quyền `REQUEST_INSTALL_PACKAGES`, sạch Play Protect).
+- Hoàn thiện **100% bản dịch tiếng Việt** cho toàn bộ màn hình chính, dialog, trình cắt ảnh và thông báo lỗi.
+- Dọn file nhị phân cũ khỏi repo, nâng cấp GitHub Actions lên Node 24 (0 warning) và xuất trực tiếp file `.apk` thô trên Releases.
