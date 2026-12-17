@@ -22,10 +22,16 @@
     <string name="preference_trigger">"Trigger"</string>
     <string name="preference_trigger_theme">"Device theme"</string>
     <string name="preference_trigger_time">"Time"</string>
+    <string name="preference_live_wallpaper_title">"Activate automatic theme switching"</string>
+    <string name="preference_live_wallpaper_summary">"Set DualWallpaper as your Live Wallpaper to switch automatically with Light/Dark mode without a background service."</string>
+
+    <string name="wallpaper_service_description">"Automatically switches your Home and Lock screen wallpapers between Light and Dark mode."</string>
 
     <string name="related_display_settings">"Display Settings"</string>
     <string name="related_service_notification">"Service Notification"</string>
+    <string name="related_set_live_wallpaper">"Set Live Wallpaper"</string>
     <string name="related_wallpaper_and_style">"Wallpaper and Style"</string>
+    <string name="related_app_info">"App Info"</string>
 
     <string name="about_translations">"Translations"</string>
     <string name="about_source_code">"Source Code"</string>
@@ -34,8 +40,21 @@
     <string name="notification_title">"Wallpaper Service"</string>
     <string name="notification_description">"Click to hide this notification"</string>
 
+    <string name="crop_wallpaper_title">"Adjust wallpaper"</string>
+    <string name="crop_wallpaper_hint">"Pinch to zoom and drag to align wallpaper"</string>
+    <string name="crop_cancel">"Cancel"</string>
+    <string name="crop_reset">"Reset"</string>
+    <string name="crop_done">"Done"</string>
+
+    <string name="gradient_start_color">"Top color"</string>
+    <string name="gradient_end_color">"Bottom color"</string>
+    <string name="gradient_random_colors">"Randomize colors"</string>
+
     <string name="error_wallpaper_not_supported">"Your current wallpaper is not supported."</string>
     <string name="error_storage_permission_not_granted">"Storage permission not granted."</string>
     <string name="error_saving_wallpaper">"Error while saving wallpaper."</string>
+    <string name="error_use_current_android13">"Android 13 and newer restrict reading the current system wallpaper. Please pick the image from your gallery instead."</string>
+    <string name="error_no_browser">"No web browser found to open this link."</string>
+    <string name="error_settings_unavailable">"Unable to open this settings screen on your device."</string>
 
 </resources>

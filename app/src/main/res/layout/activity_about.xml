@@ -5,11 +5,6 @@
     android:layout_height="match_parent">
 
     <androidx.appcompat.widget.AppCompatButton
-        android:id="@+id/about_translations"
-        style="@style/OneUI.AppInfoButton"
-        android:text="@string/about_translations" />
-
-    <androidx.appcompat.widget.AppCompatButton
         android:id="@+id/about_source_code"
         style="@style/OneUI.AppInfoButton"
         android:text="@string/about_source_code" />

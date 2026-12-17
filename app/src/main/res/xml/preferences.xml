@@ -15,6 +15,12 @@
         app:height="0px"
         app:roundedCorners="top_left|top_right" />
 
+    <Preference
+        android:key="live_wallpaper_status"
+        android:summary="@string/preference_live_wallpaper_summary"
+        android:title="@string/preference_live_wallpaper_title"
+        app:isPreferenceVisible="false" />
+
     <DropDownPreference
         android:defaultValue="0"
         android:entries="@array/service_mode_entries"

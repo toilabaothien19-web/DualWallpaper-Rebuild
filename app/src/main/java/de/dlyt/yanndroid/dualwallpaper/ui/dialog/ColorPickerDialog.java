@@ -8,7 +8,7 @@ import androidx.picker3.app.SeslColorPickerDialog;
 
 public class ColorPickerDialog {
 
-    private SeslColorPickerDialog mDialog;
+    private final SeslColorPickerDialog mDialog;
 
     public ColorPickerDialog(Context context, SeslColorPickerDialog.OnColorSetListener listener, int startColor) {
         mDialog = new SeslColorPickerDialog(context, listener, startColor, null, false);
@@ -17,8 +17,14 @@ public class ColorPickerDialog {
     public void show() {
         mDialog.show();
         LinearLayout container = mDialog.findViewById(androidx.picker.R.id.sesl_color_picker_main_content_container);
-        container.getChildAt(container.getChildCount() - 1).setVisibility(View.GONE);
-        container.getChildAt(container.getChildCount() - 2).setVisibility(View.GONE);
+        if (container != null) {
+            int count = container.getChildCount();
+            if (count >= 2) {
+                View last = container.getChildAt(count - 1);
+                View secondLast = container.getChildAt(count - 2);
+                if (last != null) last.setVisibility(View.GONE);
+                if (secondLast != null) secondLast.setVisibility(View.GONE);
+            }
+        }
     }
-
 }

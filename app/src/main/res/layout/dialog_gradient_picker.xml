@@ -2,7 +2,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
+    android:layout_height="wrap_content"
     android:gravity="center"
     android:orientation="horizontal"
     android:paddingHorizontal="12dp"
@@ -21,26 +21,27 @@
 
         <ImageView
             android:id="@+id/gradient_preview"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:scaleType="centerCrop" />
+            android:layout_width="120dp"
+            android:layout_height="220dp"
+            android:contentDescription="@string/dialog_gradient_color"
+            android:scaleType="fitXY" />
 
     </androidx.cardview.widget.CardView>
 
     <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="wrap_content"
-        android:layout_height="match_parent"
+        android:layout_height="220dp"
         android:layout_marginStart="12dp"
         android:layout_marginTop="12dp"
         android:layout_marginEnd="24dp"
-        android:layout_marginBottom="24dp"
-        android:orientation="vertical">
+        android:layout_marginBottom="24dp">
 
         <androidx.appcompat.widget.AppCompatImageView
             android:id="@+id/gradient_start_pick"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:background="?selectableItemBackgroundBorderless"
+            android:contentDescription="@string/gradient_start_color"
             android:padding="5dp"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
@@ -51,6 +52,7 @@
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:background="?selectableItemBackgroundBorderless"
+            android:contentDescription="@string/gradient_random_colors"
             android:padding="12dp"
             android:src="@drawable/ic_oui_shuffle"
             app:layout_constraintBottom_toBottomOf="parent"
@@ -63,6 +65,7 @@
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:background="?selectableItemBackgroundBorderless"
+            android:contentDescription="@string/gradient_end_color"
             android:padding="5dp"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"

@@ -2,26 +2,24 @@ package de.dlyt.yanndroid.dualwallpaper.ui.activity;
 
 import static de.dlyt.yanndroid.dualwallpaper.utils.WallpaperUtil.WallpaperType;
 
-import android.app.NotificationChannel;
-import android.app.NotificationManager;
 import android.content.Intent;
+import android.graphics.RectF;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.app.NotificationManagerCompat;
+import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 
-import de.dlyt.yanndroid.dualwallpaper.Preferences;
 import de.dlyt.yanndroid.dualwallpaper.R;
-import de.dlyt.yanndroid.dualwallpaper.trigger.ThemeTrigger;
 import de.dlyt.yanndroid.dualwallpaper.ui.adapter.ViewPagerAdapter;
 import de.dlyt.yanndroid.dualwallpaper.ui.fragment.PreferencesFragment;
-import de.dlyt.yanndroid.dualwallpaper.utils.DeviceUtil;
 import de.dlyt.yanndroid.dualwallpaper.utils.TriggerUtil;
 import de.dlyt.yanndroid.dualwallpaper.utils.WallpaperUtil;
 import dev.oneuiproject.oneui.layout.ToolbarLayout;
@@ -30,44 +28,86 @@ import dev.oneuiproject.oneui.utils.ActivityUtils;
 public class MainActivity extends AppCompatActivity {
 
     public static final int PICKER_REQUEST_CODE = 5000;
+    public static final int CROP_REQUEST_CODE = 5100;
+
+    private static final String TAG_PREFERENCES_FRAGMENT = "preferences_fragment";
 
     private WallpaperUtil mWallpaperUtil;
     private ViewPagerAdapter mAdapter;
+
+    public WallpaperUtil getWallpaperUtil() {
+        if (mWallpaperUtil == null) {
+            mWallpaperUtil = new WallpaperUtil(this);
+        }
+        return mWallpaperUtil;
+    }
+
+    public ViewPagerAdapter getPagerAdapter() {
+        if (mAdapter == null) {
+            mAdapter = new ViewPagerAdapter(this, getWallpaperUtil());
+        }
+        return mAdapter;
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
-        mWallpaperUtil = new WallpaperUtil(this);
-        mAdapter = new ViewPagerAdapter(this, mWallpaperUtil);
-
-        if (!DeviceUtil.hasStoragePermission(this)) DeviceUtil.requestStoragePermission(this);
-        NotificationManagerCompat.from(this).createNotificationChannel(new NotificationChannel(ThemeTrigger.NOTIFICATION_CHANNEL_ID, getString(R.string.notification_title), NotificationManager.IMPORTANCE_MIN));
+        mWallpaperUtil = getWallpaperUtil();
+        mAdapter = getPagerAdapter();
 
         ToolbarLayout toolbarLayout = findViewById(R.id.toolbarLayout);
         toolbarLayout.setNavigationButtonAsBack();
 
-        Preferences preferences = new Preferences(this);
-        if (preferences.isEnabled()) {
-            if (preferences.changeWithTheme()) {
-                TriggerUtil.startThemeTrigger(this);
-            } else {
-                TriggerUtil.startTimeTrigger(this);
-            }
-        }
-
-        PreferencesFragment fragment = new PreferencesFragment();
-        fragment.initFields(mAdapter, mWallpaperUtil);
+        // Idempotent sync: ensures alarms/live wallpaper stay consistent without causing reload loops.
+        TriggerUtil.ensureTriggersSynced(this);
 
         FragmentManager fragmentManager = getSupportFragmentManager();
-        fragmentManager.beginTransaction().replace(R.id.main_preferences, fragment).commit();
-        fragmentManager.executePendingTransactions();
+        Fragment existing = fragmentManager.findFragmentByTag(TAG_PREFERENCES_FRAGMENT);
+        PreferencesFragment fragment;
+        if (existing instanceof PreferencesFragment) {
+            fragment = (PreferencesFragment) existing;
+            fragment.initFields(mAdapter, mWallpaperUtil);
+        } else {
+            fragment = new PreferencesFragment();
+            fragment.initFields(mAdapter, mWallpaperUtil);
+            fragmentManager.beginTransaction()
+                    .replace(R.id.main_preferences, fragment, TAG_PREFERENCES_FRAGMENT)
+                    .commit();
+            fragmentManager.executePendingTransactions();
+        }
 
-        if (getIntent().getAction().equals(Intent.ACTION_ATTACH_DATA))
-            handleSetWallpaperIntent(getIntent());
+        handleIncomingIntent(getIntent());
     }
 
-    private void handleSetWallpaperIntent(Intent intent) {
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleIncomingIntent(intent);
+    }
+
+    private void handleIncomingIntent(@Nullable Intent intent) {
+        if (intent == null) return;
+        String action = intent.getAction();
+        if (Intent.ACTION_ATTACH_DATA.equals(action) || Intent.ACTION_SEND.equals(action)) {
+            Uri imageUri = extractImageUri(intent);
+            if (imageUri != null) {
+                handleSetWallpaperUri(imageUri);
+            }
+        }
+    }
+
+    @Nullable
+    private Uri extractImageUri(@NonNull Intent intent) {
+        Uri uri = intent.getData();
+        if (uri == null && Intent.ACTION_SEND.equals(intent.getAction())) {
+            uri = WallpaperUtil.getUriExtra(intent, Intent.EXTRA_STREAM);
+        }
+        return uri;
+    }
+
+    private void handleSetWallpaperUri(@NonNull Uri imageUri) {
         WallpaperType[] types = WallpaperType.values();
         CharSequence[] items = new CharSequence[types.length];
         for (int i = 0; i < types.length; i++) {
@@ -80,31 +120,68 @@ public class MainActivity extends AppCompatActivity {
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle(R.string.dialog_set_wallpaper_as)
                 .setNegativeButton(dev.oneuiproject.oneui.design.R.string.oui_common_cancel, null)
-                .setItems(items, (dialog1, which) -> saveWallpaperFromIntent(intent, types[which]))
+                .setItems(items, (dialog1, which) -> {
+                    if (which >= 0 && which < types.length) {
+                        launchCropActivity(imageUri, types[which]);
+                    }
+                })
                 .create();
         dialog.show();
     }
 
+    public void launchCropActivity(@NonNull Uri imageUri, @NonNull WallpaperType type) {
+        Intent cropIntent = CropWallpaperActivity.createIntent(this, imageUri, type);
+        startActivityForResult(cropIntent, CROP_REQUEST_CODE);
+    }
+
     @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+    @SuppressWarnings("deprecation")
+    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        //TODO crop, scale > scaleToScreen=false
-        if (resultCode == RESULT_OK && requestCode >> 2 == PICKER_REQUEST_CODE >> 2) {
-            WallpaperType type = WallpaperType.values()[requestCode - PICKER_REQUEST_CODE];
-            saveWallpaperFromIntent(data, type);
+        if (resultCode != RESULT_OK || data == null) {
+            return;
+        }
+
+        WallpaperType[] allTypes = WallpaperType.values();
+        if (requestCode >= PICKER_REQUEST_CODE && requestCode < PICKER_REQUEST_CODE + allTypes.length) {
+            WallpaperType type = allTypes[requestCode - PICKER_REQUEST_CODE];
+            Uri pickedUri = data.getData();
+            if (pickedUri != null) {
+                launchCropActivity(pickedUri, type);
+            } else {
+                Toast.makeText(this, R.string.error_saving_wallpaper, Toast.LENGTH_SHORT).show();
+            }
+        } else if (requestCode == CROP_REQUEST_CODE) {
+            Uri imageUri = WallpaperUtil.getUriExtra(data, CropWallpaperActivity.EXTRA_IMAGE_URI);
+            int typeIndex = data.getIntExtra(CropWallpaperActivity.EXTRA_WALLPAPER_TYPE, -1);
+            if (imageUri != null && typeIndex >= 0 && typeIndex < allTypes.length) {
+                RectF cropRect = new RectF(
+                        data.getFloatExtra(CropWallpaperActivity.RESULT_CROP_LEFT, 0f),
+                        data.getFloatExtra(CropWallpaperActivity.RESULT_CROP_TOP, 0f),
+                        data.getFloatExtra(CropWallpaperActivity.RESULT_CROP_RIGHT, 1f),
+                        data.getFloatExtra(CropWallpaperActivity.RESULT_CROP_BOTTOM, 1f)
+                );
+                saveWallpaperFromUri(imageUri, allTypes[typeIndex], cropRect);
+            } else {
+                Toast.makeText(this, R.string.error_saving_wallpaper, Toast.LENGTH_SHORT).show();
+            }
         }
     }
 
-    private void saveWallpaperFromIntent(Intent intent, WallpaperType type) {
-        mWallpaperUtil.saveFromIntent(intent, type, new WallpaperUtil.SaveCallback() {
+    private void saveWallpaperFromUri(@NonNull Uri imageUri, @NonNull WallpaperType type, @Nullable RectF cropRect) {
+        mWallpaperUtil.saveFromUri(imageUri, type, cropRect, new WallpaperUtil.SaveCallback() {
             @Override
-            public void onSuccess(WallpaperType type) {
-                mAdapter.notifyItemChanged(type.light ? 0 : 1);
+            public void onSuccess(WallpaperType savedType) {
+                if (!isFinishing() && !isDestroyed()) {
+                    mAdapter.notifyItemChanged(savedType.light ? 0 : 1);
+                }
             }
 
             @Override
             public void onError(Exception e) {
-                Toast.makeText(MainActivity.this, R.string.error_saving_wallpaper, Toast.LENGTH_SHORT).show();
+                if (!isFinishing() && !isDestroyed()) {
+                    Toast.makeText(MainActivity.this, R.string.error_saving_wallpaper, Toast.LENGTH_SHORT).show();
+                }
             }
         });
     }
@@ -124,6 +201,6 @@ public class MainActivity extends AppCompatActivity {
                     ActivityUtils.POP_OVER_POSITION_RIGHT | ActivityUtils.POP_OVER_POSITION_TOP);
             return true;
         }
-        return false;
+        return super.onOptionsItemSelected(item);
     }
 }

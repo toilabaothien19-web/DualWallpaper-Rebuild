@@ -1,16 +1,24 @@
 package de.dlyt.yanndroid.dualwallpaper.ui.dialog;
 
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.DialogInterface;
 import android.content.Intent;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.MediaStore;
 import android.widget.Toast;
 
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 
 import java.io.FileNotFoundException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import de.dlyt.yanndroid.dualwallpaper.R;
 import de.dlyt.yanndroid.dualwallpaper.ui.activity.MainActivity;
@@ -20,6 +28,9 @@ import de.dlyt.yanndroid.dualwallpaper.utils.WallpaperUtil;
 import dev.oneuiproject.oneui.utils.DialogUtils;
 
 public class WallpaperActionsDialog {
+
+    private static final ExecutorService COLOR_SAMPLE_EXECUTOR = Executors.newSingleThreadExecutor();
+    private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
 
     public interface Callback {
         void onDone();
@@ -76,6 +87,19 @@ public class WallpaperActionsDialog {
     }
 
     private void actionUseCurrent() {
+        if (!DeviceUtil.isLegacyStoragePermissionSupported()) {
+            Toast.makeText(mContext, R.string.error_use_current_android13, Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (!DeviceUtil.hasStoragePermission(mContext)) {
+            Activity activity = resolveActivity(mContext);
+            if (activity != null) {
+                DeviceUtil.requestStoragePermission(activity);
+            }
+            Toast.makeText(mContext, R.string.error_storage_permission_not_granted, Toast.LENGTH_SHORT).show();
+            return;
+        }
+
         mWallpaperUtil.saveFromCurrent(mType, new WallpaperUtil.SaveCallback() {
             @Override
             public void onSuccess(WallpaperUtil.WallpaperType type) {
@@ -85,8 +109,13 @@ public class WallpaperActionsDialog {
             @Override
             public void onError(Exception e) {
                 int errorMsg = R.string.error_saving_wallpaper;
-                if (e instanceof SecurityException) {
-                    DeviceUtil.requestStoragePermission((MainActivity) mContext);
+                if (e instanceof WallpaperUtil.Android13WallpaperAccessException) {
+                    errorMsg = R.string.error_use_current_android13;
+                } else if (e instanceof SecurityException) {
+                    Activity activity = resolveActivity(mContext);
+                    if (activity != null && DeviceUtil.isLegacyStoragePermissionSupported()) {
+                        DeviceUtil.requestStoragePermission(activity);
+                    }
                     errorMsg = R.string.error_storage_permission_not_granted;
                 } else if (e instanceof FileNotFoundException) {
                     errorMsg = R.string.error_wallpaper_not_supported;
@@ -96,32 +125,65 @@ public class WallpaperActionsDialog {
         });
     }
 
+    @SuppressWarnings("deprecation")
     private void actionPickNew() {
-        Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
-        intent.setType("image/*");
-        ((MainActivity) mContext).startActivityForResult(intent, MainActivity.PICKER_REQUEST_CODE + mType.index);
+        Activity activity = resolveActivity(mContext);
+        if (activity == null) {
+            Toast.makeText(mContext, R.string.error_saving_wallpaper, Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        Intent intent;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            // Android 13+ system Photo Picker requires zero storage permissions.
+            intent = new Intent(MediaStore.ACTION_PICK_IMAGES);
+            intent.setType("image/*");
+        } else {
+            intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("image/*");
+        }
+
+        int requestCode = MainActivity.PICKER_REQUEST_CODE + mType.index;
+        try {
+            activity.startActivityForResult(intent, requestCode);
+        } catch (ActivityNotFoundException e) {
+            Intent fallback = new Intent(Intent.ACTION_GET_CONTENT);
+            fallback.setType("image/*");
+            try {
+                activity.startActivityForResult(fallback, requestCode);
+            } catch (ActivityNotFoundException ex) {
+                Toast.makeText(mContext, R.string.error_saving_wallpaper, Toast.LENGTH_SHORT).show();
+            }
+        }
     }
 
     private void actionPlainColor() {
-        int lastColor = Color.BLACK;
-        Bitmap image = BitmapFactory.decodeFile(mWallpaperUtil.getWallpaperTypePath(mType));
-        if (image != null) lastColor = image.getPixel(0, 0);
+        final String path = mWallpaperUtil.getWallpaperTypePath(mType);
+        COLOR_SAMPLE_EXECUTOR.execute(() -> {
+            int sampledColor = BitmapUtil.sampleTopLeftColor(path, Color.BLACK);
+            MAIN_HANDLER.post(() -> {
+                Activity activity = resolveActivity(mContext);
+                if (activity != null && (activity.isFinishing() || activity.isDestroyed())) {
+                    return;
+                }
+                new ColorPickerDialog(mContext, color -> mWallpaperUtil.savePlainColor(color, mType, new WallpaperUtil.SaveCallback() {
+                    @Override
+                    public void onSuccess(WallpaperUtil.WallpaperType type) {
+                        mCallback.onDone();
+                    }
 
-        new ColorPickerDialog(mContext, color -> mWallpaperUtil.saveFromBitmap(BitmapUtil.plainColor(DeviceUtil.getDisplaySize(mContext), color), mType, false, false, new WallpaperUtil.SaveCallback() {
-            @Override
-            public void onSuccess(WallpaperUtil.WallpaperType type) {
-                mCallback.onDone();
-            }
-
-            @Override
-            public void onError(Exception e) {
-                Toast.makeText(mContext, R.string.error_saving_wallpaper, Toast.LENGTH_SHORT).show();
-            }
-        }), lastColor).show();
+                    @Override
+                    public void onError(Exception e) {
+                        Toast.makeText(mContext, R.string.error_saving_wallpaper, Toast.LENGTH_SHORT).show();
+                    }
+                }), sampledColor).show();
+            });
+        });
     }
 
     private void actionGradientColor() {
-        new GradientPickerDialog(mContext, (startColor, endColor) -> mWallpaperUtil.saveFromBitmap(BitmapUtil.gradientColor(DeviceUtil.getDisplaySize(mContext), startColor, endColor), mType, false, true, new WallpaperUtil.SaveCallback() {
+        new GradientPickerDialog(mContext, (startColor, endColor) -> mWallpaperUtil.saveGradientColor(startColor, endColor, mType, new WallpaperUtil.SaveCallback() {
             @Override
             public void onSuccess(WallpaperUtil.WallpaperType type) {
                 mCallback.onDone();
@@ -132,5 +194,17 @@ public class WallpaperActionsDialog {
                 Toast.makeText(mContext, R.string.error_saving_wallpaper, Toast.LENGTH_SHORT).show();
             }
         })).show();
+    }
+
+    @Nullable
+    private static Activity resolveActivity(Context context) {
+        Context current = context;
+        while (current instanceof ContextWrapper) {
+            if (current instanceof Activity) {
+                return (Activity) current;
+            }
+            current = ((ContextWrapper) current).getBaseContext();
+        }
+        return null;
     }
 }
