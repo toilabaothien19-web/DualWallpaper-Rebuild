@@ -61,4 +61,19 @@
     <string name="error_no_browser">"No web browser found to open this link."</string>
     <string name="error_settings_unavailable">"Unable to open this settings screen on your device."</string>
 
+    <string name="update_dialog_title">"Update available"</string>
+    <string name="update_dialog_title_prerelease">"Pre-release update available"</string>
+    <string name="update_version_transition">"%1$s → %2$s"</string>
+    <string name="update_no_changelog">"No release notes provided."</string>
+    <string name="update_action_now">"Update now"</string>
+    <string name="update_action_open_github">"Open on GitHub"</string>
+    <string name="update_action_skip_version">"Skip this version"</string>
+    <string name="update_downloading_title">"Downloading update"</string>
+    <string name="update_downloading_starting">"Connecting to GitHub…"</string>
+    <string name="update_downloading_progress">"%1$d%% (%2$s / %3$s MB)"</string>
+    <string name="update_downloading_progress_unknown">"Downloaded %1$s MB…"</string>
+    <string name="update_download_failed">"Failed to download update APK. Please try again or open on GitHub."</string>
+    <string name="update_install_permission_prompt">"Please allow installing unknown apps for DualWallpaper to continue updating."</string>
+    <string name="update_install_failed">"Unable to launch the package installer for this APK."</string>
+
 </resources>

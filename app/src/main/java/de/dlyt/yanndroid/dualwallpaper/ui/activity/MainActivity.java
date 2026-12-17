@@ -17,10 +17,14 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 
+import de.dlyt.yanndroid.dualwallpaper.BuildConfig;
+import de.dlyt.yanndroid.dualwallpaper.Preferences;
 import de.dlyt.yanndroid.dualwallpaper.R;
 import de.dlyt.yanndroid.dualwallpaper.ui.adapter.ViewPagerAdapter;
+import de.dlyt.yanndroid.dualwallpaper.ui.dialog.UpdateDialog;
 import de.dlyt.yanndroid.dualwallpaper.ui.fragment.PreferencesFragment;
 import de.dlyt.yanndroid.dualwallpaper.utils.BitmapUtil;
+import de.dlyt.yanndroid.dualwallpaper.utils.GitHubUpdater;
 import de.dlyt.yanndroid.dualwallpaper.utils.TriggerUtil;
 import de.dlyt.yanndroid.dualwallpaper.utils.UiUtil;
 import de.dlyt.yanndroid.dualwallpaper.utils.WallpaperUtil;
@@ -33,9 +37,13 @@ public class MainActivity extends AppCompatActivity {
     public static final int CROP_REQUEST_CODE = 5100;
 
     private static final String TAG_PREFERENCES_FRAGMENT = "preferences_fragment";
+    private static boolean sPromptedUpdateThisSession = false;
 
     private WallpaperUtil mWallpaperUtil;
     private ViewPagerAdapter mAdapter;
+    private ToolbarLayout mToolbarLayout;
+    private GitHubUpdater mGitHubUpdater;
+    private boolean mHasUpdateBadge = false;
 
     public WallpaperUtil getWallpaperUtil() {
         if (mWallpaperUtil == null) {
@@ -57,13 +65,17 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
         mWallpaperUtil = getWallpaperUtil();
         mAdapter = getPagerAdapter();
+        mGitHubUpdater = new GitHubUpdater();
 
-        ToolbarLayout toolbarLayout = findViewById(R.id.toolbarLayout);
-        UiUtil.applyEdgeToEdgeInsets(this, toolbarLayout);
-        toolbarLayout.setNavigationButtonAsBack();
+        mToolbarLayout = findViewById(R.id.toolbarLayout);
+        UiUtil.applyEdgeToEdgeInsets(this, mToolbarLayout);
+        mToolbarLayout.setNavigationButtonAsBack();
 
         // Idempotent sync: ensures alarms/live wallpaper stay consistent without causing reload loops.
         TriggerUtil.ensureTriggersSynced(this);
+
+        // Clean up old downloaded update APKs from cache in the background.
+        GitHubUpdater.cleanupOldUpdateApks(this);
 
         FragmentManager fragmentManager = getSupportFragmentManager();
         Fragment existing = fragmentManager.findFragmentByTag(TAG_PREFERENCES_FRAGMENT);
@@ -81,6 +93,69 @@ public class MainActivity extends AppCompatActivity {
         }
 
         handleIncomingIntent(getIntent());
+        checkUpdatesInBackground();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        UpdateDialog.resumePendingInstall(this);
+        refreshCachedUpdateBadge();
+    }
+
+    private void checkUpdatesInBackground() {
+        mGitHubUpdater.checkUpdateAuto(this, BuildConfig.VERSION_NAME, new GitHubUpdater.Callback() {
+            @Override
+            public void onUpdateAvailable(GitHubUpdater.ReleaseInfo releaseInfo) {
+                if (isFinishing() || isDestroyed()) return;
+                mHasUpdateBadge = true;
+                applyAppInfoBadge();
+
+                String ignoredTag = new Preferences(MainActivity.this).getIgnoredUpdateTag();
+                if (!sPromptedUpdateThisSession
+                        && GitHubUpdater.shouldNotifyUpdate(BuildConfig.VERSION_NAME, releaseInfo.tagName, ignoredTag)) {
+                    sPromptedUpdateThisSession = true;
+                    UpdateDialog.show(MainActivity.this, releaseInfo, true);
+                }
+            }
+
+            @Override
+            public void onNoUpdate() {
+                if (isFinishing() || isDestroyed()) return;
+                mHasUpdateBadge = false;
+                applyAppInfoBadge();
+            }
+
+            @Override
+            public void onConnectionError() {
+                // Silent on offline / rate-limit errors during background check.
+            }
+        });
+    }
+
+    private void refreshCachedUpdateBadge() {
+        Preferences prefs = new Preferences(this);
+        GitHubUpdater.ReleaseInfo cached = GitHubUpdater.readCachedRelease(prefs);
+        boolean shouldShow = cached != null
+                && prefs.isUpdateCacheMatchingPref(prefs.isIncludePrereleases())
+                && GitHubUpdater.isNewerVersion(BuildConfig.VERSION_NAME, cached.tagName);
+        if (shouldShow != mHasUpdateBadge) {
+            mHasUpdateBadge = shouldShow;
+            applyAppInfoBadge();
+        }
+    }
+
+    private void applyAppInfoBadge() {
+        if (mToolbarLayout == null) return;
+        final String badgeText = mHasUpdateBadge
+                ? getString(dev.oneuiproject.oneui.design.R.string.oui_new_badge_text)
+                : "";
+        mToolbarLayout.post(() -> {
+            if (!isFinishing() && !isDestroyed()) {
+                mToolbarLayout.setMenuItemBadgeText(
+                        dev.oneuiproject.oneui.design.R.id.menu_app_info, badgeText);
+            }
+        });
     }
 
     @Override
@@ -195,6 +270,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     public boolean onCreateOptionsMenu(@NonNull Menu menu) {
         getMenuInflater().inflate(dev.oneuiproject.oneui.design.R.menu.app_info_menu, menu);
+        applyAppInfoBadge();
         return true;
     }
 

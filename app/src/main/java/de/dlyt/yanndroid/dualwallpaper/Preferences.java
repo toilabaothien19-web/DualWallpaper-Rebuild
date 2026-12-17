@@ -23,6 +23,14 @@ public class Preferences {
     private static final String KEY_LAST_APPLIED_DARK_PREFIX = "last_applied_dark_";
     private static final String KEY_PENDING_APPLY = "pending_wallpaper_apply";
     private static final String KEY_INCLUDE_PRERELEASES = "update_include_prereleases";
+    private static final String KEY_LAST_UPDATE_CHECK_MS = "update_last_check_ms";
+    private static final String KEY_IGNORED_UPDATE_TAG = "update_ignored_tag";
+    private static final String KEY_CACHED_UPDATE_TAG = "update_cached_tag";
+    private static final String KEY_CACHED_UPDATE_URL = "update_cached_url";
+    private static final String KEY_CACHED_UPDATE_APK_URL = "update_cached_apk_url";
+    private static final String KEY_CACHED_UPDATE_NOTES = "update_cached_notes";
+    private static final String KEY_CACHED_UPDATE_PRERELEASE = "update_cached_prerelease";
+    private static final String KEY_CACHED_INCLUDE_PRE = "update_cached_include_pre";
 
     private final Context mContext;
     private final SharedPreferences mSharedPreferences;
@@ -74,6 +82,66 @@ public class Preferences {
 
     public void setIncludePrereleases(boolean include) {
         mSharedPreferences.edit().putBoolean(KEY_INCLUDE_PRERELEASES, include).apply();
+    }
+
+    public long getLastUpdateCheckMs() {
+        return mSharedPreferences.getLong(KEY_LAST_UPDATE_CHECK_MS, 0L);
+    }
+
+    public String getIgnoredUpdateTag() {
+        return mSharedPreferences.getString(KEY_IGNORED_UPDATE_TAG, "");
+    }
+
+    public void setIgnoredUpdateTag(String tag) {
+        mSharedPreferences.edit()
+                .putString(KEY_IGNORED_UPDATE_TAG, tag != null ? tag.trim() : "")
+                .apply();
+    }
+
+    public boolean isUpdateCacheMatchingPref(boolean includePrereleases) {
+        return mSharedPreferences.getBoolean(KEY_CACHED_INCLUDE_PRE, !includePrereleases) == includePrereleases;
+    }
+
+    public void saveUpdateCheckCache(long timestampMs, boolean includePrereleases,
+                                     String tag, String htmlUrl, String apkUrl,
+                                     String notes, boolean isPrerelease) {
+        SharedPreferences.Editor editor = mSharedPreferences.edit()
+                .putLong(KEY_LAST_UPDATE_CHECK_MS, timestampMs)
+                .putBoolean(KEY_CACHED_INCLUDE_PRE, includePrereleases);
+        if (tag != null && !tag.isEmpty()) {
+            editor.putString(KEY_CACHED_UPDATE_TAG, tag)
+                    .putString(KEY_CACHED_UPDATE_URL, htmlUrl != null ? htmlUrl : "")
+                    .putString(KEY_CACHED_UPDATE_APK_URL, apkUrl != null ? apkUrl : "")
+                    .putString(KEY_CACHED_UPDATE_NOTES, notes != null ? notes : "")
+                    .putBoolean(KEY_CACHED_UPDATE_PRERELEASE, isPrerelease);
+        } else {
+            editor.remove(KEY_CACHED_UPDATE_TAG)
+                    .remove(KEY_CACHED_UPDATE_URL)
+                    .remove(KEY_CACHED_UPDATE_APK_URL)
+                    .remove(KEY_CACHED_UPDATE_NOTES)
+                    .remove(KEY_CACHED_UPDATE_PRERELEASE);
+        }
+        editor.apply();
+    }
+
+    public String getCachedUpdateTag() {
+        return mSharedPreferences.getString(KEY_CACHED_UPDATE_TAG, "");
+    }
+
+    public String getCachedUpdateUrl() {
+        return mSharedPreferences.getString(KEY_CACHED_UPDATE_URL, "");
+    }
+
+    public String getCachedUpdateApkUrl() {
+        return mSharedPreferences.getString(KEY_CACHED_UPDATE_APK_URL, "");
+    }
+
+    public String getCachedUpdateNotes() {
+        return mSharedPreferences.getString(KEY_CACHED_UPDATE_NOTES, "");
+    }
+
+    public boolean getCachedUpdatePrerelease() {
+        return mSharedPreferences.getBoolean(KEY_CACHED_UPDATE_PRERELEASE, false);
     }
 
     /**

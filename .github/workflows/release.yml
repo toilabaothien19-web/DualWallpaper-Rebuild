@@ -1,7 +1,25 @@
-name: New Release
+name: Release DualWallpaper Rebuild APK
 
 on:
+  push:
+    tags:
+      - 'v*'
   workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Release tag (e.g. v0.2.0 or v0.2.0-beta.1)'
+        required: true
+        type: string
+      prerelease:
+        description: 'Mark as Pre-release'
+        required: false
+        default: true
+        type: boolean
+      release_notes:
+        description: 'Additional release notes (optional)'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: write
@@ -11,8 +29,10 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -26,24 +46,84 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
 
-      - name: Run unit tests and build APKs
-        run: ./gradlew clean testDebugUnitTest assembleDebug assembleRelease --stacktrace
-
-      - name: Init values and stage APKs
-        id: values
-        run: |
-          version=$(grep -Po -m 1 '(?<=versionName ")[^"]+' ./app/build.gradle)
-          echo "name=DualWallpaper Rebuild v${version}" >> "$GITHUB_OUTPUT"
-          echo "tag=v${version}" >> "$GITHUB_OUTPUT"
-          mkdir -p dist
-          cp app/build/outputs/apk/debug/*.apk "dist/DualWallpaper-Rebuild-v${version}-debug.apk"
-          cp app/build/outputs/apk/release/*.apk "dist/DualWallpaper-Rebuild-v${version}-release-unsigned.apk"
-
-      - name: Create release
+      - name: Determine release metadata
+        id: meta
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag_name }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
         run: |
-          gh release create "${{ steps.values.outputs.tag }}" dist/*.apk \
-            --repo "${GITHUB_REPOSITORY}" \
-            --title "${{ steps.values.outputs.name }}" \
-            --notes-file docs/RELEASE_NOTES.md
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            TAG="$INPUT_TAG"
+            PRE="$INPUT_PRERELEASE"
+          else
+            TAG="$REF_NAME"
+            if [[ "$TAG" == *"-"* ]]; then
+              PRE="true"
+            else
+              PRE="false"
+            fi
+          fi
+          echo "tag_name=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "prerelease=${PRE}" >> "$GITHUB_OUTPUT"
+          echo "Release tag: ${TAG} (prerelease=${PRE})"
+
+      - name: Prepare release signing keystore (if configured)
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            KEYSTORE_PATH="${RUNNER_TEMP}/release-keystore.jks"
+            printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$KEYSTORE_PATH"
+            echo "KEYSTORE_FILE=${KEYSTORE_PATH}" >> "$GITHUB_ENV"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "Release signing keystore decoded successfully."
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Release signing secrets not fully configured. Add KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD in repository Secrets for signed release APKs."
+          fi
+
+      - name: Run unit tests, Lint, and build APKs
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew clean testDebugUnitTest lintDebug assembleDebug assembleRelease --stacktrace
+
+      - name: Stage raw APK files (no ZIP packaging)
+        env:
+          TAG: ${{ steps.meta.outputs.tag_name }}
+          SIGNED: ${{ steps.signing.outputs.signed }}
+        run: |
+          mkdir -p dist
+          if [ "$SIGNED" = "true" ] && [ -f app/build/outputs/apk/release/app-release.apk ]; then
+            cp app/build/outputs/apk/release/app-release.apk "dist/DualWallpaper-${TAG}.apk"
+          else
+            if [ -f app/build/outputs/apk/debug/app-debug.apk ]; then
+              cp app/build/outputs/apk/debug/app-debug.apk "dist/DualWallpaper-${TAG}-debug.apk"
+            fi
+            if [ -f app/build/outputs/apk/release/app-release-unsigned.apk ]; then
+              cp app/build/outputs/apk/release/app-release-unsigned.apk "dist/DualWallpaper-${TAG}-release-unsigned.apk"
+            fi
+          fi
+          ls -lh dist/
+
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/release-keystore.jks"
+
+      - name: Publish GitHub Release with direct APK assets
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag_name }}
+          target_commitish: ${{ github.sha }}
+          name: DualWallpaper Rebuild ${{ steps.meta.outputs.tag_name }}
+          prerelease: ${{ steps.meta.outputs.prerelease }}
+          generate_release_notes: true
+          body: ${{ inputs.release_notes }}
+          files: dist/*.apk

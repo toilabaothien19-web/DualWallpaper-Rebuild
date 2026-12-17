@@ -1,9 +1,12 @@
 package de.dlyt.yanndroid.dualwallpaper.ui.fragment;
 
 import android.content.ActivityNotFoundException;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Color;
@@ -29,6 +32,7 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 
 import de.dlyt.yanndroid.dualwallpaper.Preferences;
 import de.dlyt.yanndroid.dualwallpaper.R;
@@ -266,24 +270,108 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
     }
 
     /**
-     * Opens Samsung Wallpaper & Style safely across One UI 4–8+ and non-Samsung ROMs.
-     * Prefers the exported launcher entry of com.samsung.android.app.dressroom, then tries
-     * the legacy Samsung intent, and falls back to standard Android wallpaper / display settings
-     * so permission changes on One UI 7/8+ never throw an uncaught SecurityException.
+     * Opens system Wallpaper & Style across Samsung One UI 4–8+ and non-Samsung Android devices
+     * without ever misrouting to the Live Wallpaper Picker (livepicker).
+     *
+     * Priority order:
+     * 1. ACTION_SET_WALLPAPER explicitly targeting com.samsung.android.app.dressroom
+     * 2. Query ACTION_SET_WALLPAPER activities matching dressroom / themecenter / android.settings
+     *    (strictly excluding livepicker and our own package) and launch directly by ComponentName
+     * 3. Legacy Samsung action com.samsung.intent.action.WALLPAPER_SETTING
+     * 4. Non-Samsung fallback: chooser for ACTION_SET_WALLPAPER only if a non-livepicker handler
+     *    exists (excluding livepicker components), otherwise Settings.ACTION_DISPLAY_SETTINGS.
      */
     private void openWallpaperAndStyle() {
-        List<Intent> candidates = new ArrayList<>();
+        if (mContext == null) return;
         PackageManager pm = mContext.getPackageManager();
-        if (pm != null) {
-            Intent dressroomLaunch = pm.getLaunchIntentForPackage(SAMSUNG_DRESSROOM_PACKAGE);
-            if (dressroomLaunch != null) {
-                candidates.add(dressroomLaunch);
+        String selfPkg = mContext.getPackageName();
+
+        // Step 1: Direct ACTION_SET_WALLPAPER targeting Samsung Wallpaper & Style (dressroom)
+        Intent dressroomIntent = new Intent(Intent.ACTION_SET_WALLPAPER)
+                .setPackage(SAMSUNG_DRESSROOM_PACKAGE);
+        if (tryStartResolvedActivity(pm, dressroomIntent)) {
+            return;
+        }
+
+        // Step 2: Query ACTION_SET_WALLPAPER and pick dressroom / themecenter / android.settings
+        Intent baseSetWallpaper = new Intent(Intent.ACTION_SET_WALLPAPER);
+        List<ResolveInfo> resolved = pm != null ? pm.queryIntentActivities(baseSetWallpaper, 0) : null;
+        if (resolved != null && !resolved.isEmpty()) {
+            String[] preferredKeywords = new String[]{"dressroom", "themecenter", "android.settings"};
+            for (String keyword : preferredKeywords) {
+                for (ResolveInfo info : resolved) {
+                    if (info == null || info.activityInfo == null) continue;
+                    ActivityInfo ai = info.activityInfo;
+                    String pkg = ai.packageName;
+                    if (pkg == null || pkg.equals(selfPkg)) continue;
+                    String pkgLower = pkg.toLowerCase(Locale.ROOT);
+                    if (pkgLower.contains("livepicker")) continue;
+                    if (pkgLower.contains(keyword)) {
+                        Intent explicit = new Intent(Intent.ACTION_SET_WALLPAPER)
+                                .setComponent(new ComponentName(pkg, ai.name));
+                        if (tryStartActivityDirect(explicit)) {
+                            return;
+                        }
+                    }
+                }
             }
         }
-        candidates.add(new Intent(SAMSUNG_WALLPAPER_SETTING_ACTION));
-        candidates.add(new Intent(Intent.ACTION_SET_WALLPAPER));
-        candidates.add(new Intent(Settings.ACTION_DISPLAY_SETTINGS));
-        safeStartActivityWithFallbacks(candidates.toArray(new Intent[0]));
+
+        // Step 3: Legacy Samsung Wallpaper Setting action (older One UI versions)
+        if (tryStartResolvedActivity(pm, new Intent(SAMSUNG_WALLPAPER_SETTING_ACTION))) {
+            return;
+        }
+
+        // Step 4: Non-Samsung fallback — only open chooser if a valid non-livepicker activity exists
+        if (resolved != null && !resolved.isEmpty()) {
+            List<ComponentName> livePickerComponents = new ArrayList<>();
+            boolean hasNonLivePicker = false;
+            for (ResolveInfo info : resolved) {
+                if (info == null || info.activityInfo == null) continue;
+                ActivityInfo ai = info.activityInfo;
+                String pkg = ai.packageName;
+                if (pkg == null || pkg.equals(selfPkg)) continue;
+                if (pkg.toLowerCase(Locale.ROOT).contains("livepicker")) {
+                    livePickerComponents.add(new ComponentName(pkg, ai.name));
+                } else {
+                    hasNonLivePicker = true;
+                }
+            }
+
+            if (hasNonLivePicker) {
+                Intent chooser = Intent.createChooser(
+                        new Intent(Intent.ACTION_SET_WALLPAPER),
+                        mContext.getString(R.string.related_wallpaper_and_style));
+                if (!livePickerComponents.isEmpty()) {
+                    chooser.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS,
+                            livePickerComponents.toArray(new ComponentName[0]));
+                }
+                if (tryStartActivityDirect(chooser)) {
+                    return;
+                }
+            }
+        }
+
+        // Final fallback: Display Settings
+        safeStartActivityWithFallbacks(new Intent(Settings.ACTION_DISPLAY_SETTINGS));
+    }
+
+    private boolean tryStartResolvedActivity(PackageManager pm, Intent intent) {
+        if (intent == null) return false;
+        if (pm != null && intent.resolveActivity(pm) == null) {
+            return false;
+        }
+        return tryStartActivityDirect(intent);
+    }
+
+    private boolean tryStartActivityDirect(Intent intent) {
+        if (intent == null || mContext == null) return false;
+        try {
+            startActivity(intent);
+            return true;
+        } catch (ActivityNotFoundException | SecurityException ignored) {
+            return false;
+        }
     }
 
     /**

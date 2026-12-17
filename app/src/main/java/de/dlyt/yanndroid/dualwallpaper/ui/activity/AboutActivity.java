@@ -13,6 +13,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import de.dlyt.yanndroid.dualwallpaper.BuildConfig;
 import de.dlyt.yanndroid.dualwallpaper.Preferences;
 import de.dlyt.yanndroid.dualwallpaper.R;
+import de.dlyt.yanndroid.dualwallpaper.ui.dialog.UpdateDialog;
 import de.dlyt.yanndroid.dualwallpaper.utils.GitHubUpdater;
 import de.dlyt.yanndroid.dualwallpaper.utils.UiUtil;
 import dev.oneuiproject.oneui.layout.AppInfoLayout;
@@ -54,11 +55,17 @@ public class AboutActivity extends AppCompatActivity implements AppInfoLayout.On
         checkForUpdate();
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        UpdateDialog.resumePendingInstall(this);
+    }
+
     private void checkForUpdate() {
         mLatestRelease = null;
         mAppInfoLayout.setStatus(AppInfoLayout.LOADING);
         boolean includePrereleases = mPreferences.isIncludePrereleases();
-        mUpdater.checkUpdate(BuildConfig.VERSION_NAME, includePrereleases, new GitHubUpdater.Callback() {
+        mUpdater.checkUpdateManual(this, BuildConfig.VERSION_NAME, includePrereleases, new GitHubUpdater.Callback() {
             @Override
             public void onUpdateAvailable(GitHubUpdater.ReleaseInfo releaseInfo) {
                 if (isFinishing() || isDestroyed()) return;
@@ -82,10 +89,11 @@ public class AboutActivity extends AppCompatActivity implements AppInfoLayout.On
 
     @Override
     public void onUpdateClicked(View v) {
-        String targetUrl = (mLatestRelease != null && mLatestRelease.htmlUrl != null)
-                ? mLatestRelease.htmlUrl
-                : GitHubUpdater.RELEASES_PAGE_URL;
-        openExternalUrl(targetUrl);
+        if (mLatestRelease != null) {
+            UpdateDialog.show(this, mLatestRelease, false);
+        } else {
+            openExternalUrl(GitHubUpdater.RELEASES_PAGE_URL);
+        }
     }
 
     @Override
