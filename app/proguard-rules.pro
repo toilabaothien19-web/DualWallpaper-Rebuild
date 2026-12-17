@@ -9,7 +9,6 @@
 -keep public class de.dlyt.yanndroid.dualwallpaper.ui.activity.CropWallpaperActivity
 -keep public class de.dlyt.yanndroid.dualwallpaper.ui.view.CropImageView
 -keep public class de.dlyt.yanndroid.dualwallpaper.ui.fragment.PreferencesFragment
--keep public class androidx.core.content.FileProvider { *; }
 -keep class de.dlyt.yanndroid.dualwallpaper.utils.GitHubUpdater { *; }
 -keep class de.dlyt.yanndroid.dualwallpaper.utils.GitHubUpdater$* { *; }
 

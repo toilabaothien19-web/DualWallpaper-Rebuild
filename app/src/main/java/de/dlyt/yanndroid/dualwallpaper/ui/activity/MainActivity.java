@@ -74,9 +74,6 @@ public class MainActivity extends AppCompatActivity {
         // Idempotent sync: ensures alarms/live wallpaper stay consistent without causing reload loops.
         TriggerUtil.ensureTriggersSynced(this);
 
-        // Clean up old downloaded update APKs from cache in the background.
-        GitHubUpdater.cleanupOldUpdateApks(this);
-
         FragmentManager fragmentManager = getSupportFragmentManager();
         Fragment existing = fragmentManager.findFragmentByTag(TAG_PREFERENCES_FRAGMENT);
         PreferencesFragment fragment;
@@ -99,7 +96,6 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        UpdateDialog.resumePendingInstall(this);
         refreshCachedUpdateBadge();
     }
 

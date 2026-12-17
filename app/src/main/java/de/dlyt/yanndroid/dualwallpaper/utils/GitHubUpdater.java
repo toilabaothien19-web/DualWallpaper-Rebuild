@@ -11,10 +11,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-import java.io.BufferedInputStream;
 import java.io.BufferedReader;
-import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -24,17 +21,13 @@ import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 import de.dlyt.yanndroid.dualwallpaper.Preferences;
 
 /**
- * Complete, zero-dependency GitHub Releases updater replacing Google Play In-App Updates.
- * Supports:
- * - Background update checks with 12-hour cache TTL (respecting pre-release preference)
- * - Direct .apk asset selection (ignoring .zip / .aab archives)
- * - Background APK download into app cache with progress reporting & cancellation
- * - Automatic cleanup of stale cached APK files on startup
+ * Lightweight, Play Protect-safe GitHub Releases update checker replacing Google Play In-App Updates.
+ * Queries the public GitHub Releases JSON API with a 12-hour cache TTL and hands off APK downloads
+ * to the user's trusted system browser (avoiding REQUEST_INSTALL_PACKAGES / dropper heuristics).
  */
 public class GitHubUpdater {
 
@@ -44,19 +37,12 @@ public class GitHubUpdater {
             "https://api.github.com/repos/toilabaothien19-web/DualWallpaper-Rebuild/releases?per_page=10";
 
     public static final long CACHE_TTL_MS = 12L * 60L * 60L * 1000L;
-    private static final String UPDATES_CACHE_SUBDIR = "updates";
     private static final int CONNECT_TIMEOUT_MS = 8000;
     private static final int READ_TIMEOUT_MS = 15000;
     private static final int MAX_REDIRECTS = 5;
 
     private static final ExecutorService UPDATE_EXECUTOR = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "DualWallpaper-UpdateCheck");
-        t.setDaemon(true);
-        return t;
-    });
-
-    private static final ExecutorService DOWNLOAD_EXECUTOR = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "DualWallpaper-UpdateDownload");
         t.setDaemon(true);
         return t;
     });
@@ -89,28 +75,6 @@ public class GitHubUpdater {
         void onNoUpdate();
 
         void onConnectionError();
-    }
-
-    public interface DownloadCallback {
-        void onProgress(long downloadedBytes, long totalBytes, int percent);
-
-        void onSuccess(File apkFile);
-
-        void onCancelled();
-
-        void onError(Exception e);
-    }
-
-    public static class CancelHandle {
-        private final AtomicBoolean mCancelled = new AtomicBoolean(false);
-
-        public void cancel() {
-            mCancelled.set(true);
-        }
-
-        public boolean isCancelled() {
-            return mCancelled.get();
-        }
     }
 
     /**
@@ -203,161 +167,6 @@ public class GitHubUpdater {
         );
     }
 
-    /**
-     * Deletes previously downloaded update APKs from both external and internal cache directories.
-     */
-    public static void cleanupOldUpdateApks(Context context) {
-        if (context == null) return;
-        final Context appContext = context.getApplicationContext();
-        DOWNLOAD_EXECUTOR.execute(() -> {
-            deleteDirectoryContents(new File(appContext.getCacheDir(), UPDATES_CACHE_SUBDIR));
-            File extCache = appContext.getExternalCacheDir();
-            if (extCache != null) {
-                deleteDirectoryContents(new File(extCache, UPDATES_CACHE_SUBDIR));
-            }
-        });
-    }
-
-    private static void deleteDirectoryContents(File dir) {
-        if (dir == null || !dir.exists() || !dir.isDirectory()) return;
-        File[] files = dir.listFiles();
-        if (files == null) return;
-        for (File file : files) {
-            if (file != null && file.isFile()) {
-                //noinspection ResultOfMethodCallIgnored
-                file.delete();
-            }
-        }
-    }
-
-    public static File getUpdateCacheDir(Context context) {
-        File base = context.getExternalCacheDir();
-        if (base == null || (!base.exists() && !base.mkdirs())) {
-            base = context.getCacheDir();
-        }
-        File updatesDir = new File(base, UPDATES_CACHE_SUBDIR);
-        if (!updatesDir.exists()) {
-            //noinspection ResultOfMethodCallIgnored
-            updatesDir.mkdirs();
-        }
-        return updatesDir;
-    }
-
-    /**
-     * Downloads a raw .apk file into app cache on a background thread with redirect handling,
-     * progress reporting, APK header verification, and cancellation support.
-     */
-    public CancelHandle downloadApk(Context context, String downloadUrl, String tagName, DownloadCallback callback) {
-        CancelHandle cancelHandle = new CancelHandle();
-        if (context == null || downloadUrl == null || downloadUrl.trim().isEmpty()) {
-            if (callback != null) {
-                MAIN_HANDLER.post(() -> callback.onError(new IOException("Missing APK download URL")));
-            }
-            return cancelHandle;
-        }
-
-        final Context appContext = context.getApplicationContext();
-        DOWNLOAD_EXECUTOR.execute(() -> {
-            File updatesDir = getUpdateCacheDir(appContext);
-            String safeTag = (tagName != null ? tagName : "latest").replaceAll("[^a-zA-Z0-9._-]", "_");
-            File targetFile = new File(updatesDir, "DualWallpaper-" + safeTag + ".apk");
-            File partFile = new File(updatesDir, "DualWallpaper-" + safeTag + ".apk.part");
-
-            HttpURLConnection connection = null;
-            try {
-                connection = openFollowingRedirects(downloadUrl);
-                int responseCode = connection.getResponseCode();
-                if (responseCode < 200 || responseCode >= 300) {
-                    throw new IOException("HTTP " + responseCode);
-                }
-
-                long totalBytes = connection.getContentLengthLong();
-                long downloaded = 0L;
-                int lastReportedPercent = -1;
-                long lastReportTime = 0L;
-
-                try (InputStream in = new BufferedInputStream(connection.getInputStream());
-                     FileOutputStream out = new FileOutputStream(partFile)) {
-                    byte[] buffer = new byte[16384];
-                    int read;
-                    byte[] header = new byte[4];
-                    int headerFilled = 0;
-
-                    while ((read = in.read(buffer)) != -1) {
-                        if (cancelHandle.isCancelled()) {
-                            throw new CancelledException();
-                        }
-                        if (headerFilled < 4) {
-                            int copy = Math.min(4 - headerFilled, read);
-                            System.arraycopy(buffer, 0, header, headerFilled, copy);
-                            headerFilled += copy;
-                        }
-                        out.write(buffer, 0, read);
-                        downloaded += read;
-
-                        int percent = totalBytes > 0
-                                ? (int) Math.min(100L, (downloaded * 100L) / totalBytes)
-                                : -1;
-                        long now = System.currentTimeMillis();
-                        if (callback != null && (percent != lastReportedPercent || now - lastReportTime >= 150L)) {
-                            lastReportedPercent = percent;
-                            lastReportTime = now;
-                            final long d = downloaded;
-                            final long t = totalBytes;
-                            final int p = percent;
-                            MAIN_HANDLER.post(() -> callback.onProgress(d, t, p));
-                        }
-                    }
-                    out.flush();
-
-                    // Validate ZIP/APK magic bytes ("PK\x03\x04") so HTML error pages are never installed.
-                    if (headerFilled < 4
-                            || header[0] != 0x50 || header[1] != 0x4B
-                            || header[2] != 0x03 || header[3] != 0x04) {
-                        throw new IOException("Downloaded file is not a valid APK archive");
-                    }
-                }
-
-                if (cancelHandle.isCancelled()) {
-                    throw new CancelledException();
-                }
-
-                if (targetFile.exists()) {
-                    //noinspection ResultOfMethodCallIgnored
-                    targetFile.delete();
-                }
-                if (!partFile.renameTo(targetFile)) {
-                    throw new IOException("Failed to finalize downloaded APK file");
-                }
-
-                if (callback != null) {
-                    MAIN_HANDLER.post(() -> callback.onSuccess(targetFile));
-                }
-            } catch (CancelledException e) {
-                //noinspection ResultOfMethodCallIgnored
-                partFile.delete();
-                if (callback != null) {
-                    MAIN_HANDLER.post(callback::onCancelled);
-                }
-            } catch (IOException | RuntimeException e) {
-                //noinspection ResultOfMethodCallIgnored
-                partFile.delete();
-                if (callback != null) {
-                    MAIN_HANDLER.post(() -> callback.onError(e));
-                }
-            } finally {
-                if (connection != null) {
-                    connection.disconnect();
-                }
-            }
-        });
-        return cancelHandle;
-    }
-
-    private static HttpURLConnection openFollowingRedirects(String urlString) throws IOException {
-        return openFollowingRedirects(urlString, null, "DualWallpaper-Rebuild");
-    }
-
     private static HttpURLConnection openFollowingRedirects(String urlString,
                                                             @Nullable String acceptHeader,
                                                             String userAgent) throws IOException {
@@ -389,9 +198,6 @@ public class GitHubUpdater {
             return conn;
         }
         throw new IOException("Too many redirects");
-    }
-
-    private static class CancelledException extends IOException {
     }
 
     private static String readStream(InputStream inputStream) throws IOException {

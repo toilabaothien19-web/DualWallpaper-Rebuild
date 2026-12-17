@@ -55,12 +55,6 @@ public class AboutActivity extends AppCompatActivity implements AppInfoLayout.On
         checkForUpdate();
     }
 
-    @Override
-    protected void onResume() {
-        super.onResume();
-        UpdateDialog.resumePendingInstall(this);
-    }
-
     private void checkForUpdate() {
         mLatestRelease = null;
         mAppInfoLayout.setStatus(AppInfoLayout.LOADING);
