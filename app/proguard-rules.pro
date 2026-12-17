@@ -1,21 +1,14 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# DualWallpaper Reborn ProGuard / R8 Rules
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Preserve Android manifest-declared components
+-keep public class de.dlyt.yanndroid.dualwallpaper.BootReceiver
+-keep public class de.dlyt.yanndroid.dualwallpaper.trigger.DualWallpaperService
+-keep public class de.dlyt.yanndroid.dualwallpaper.trigger.TimeTrigger
+-keep public class de.dlyt.yanndroid.dualwallpaper.ui.activity.MainActivity
+-keep public class de.dlyt.yanndroid.dualwallpaper.ui.activity.AboutActivity
+-keep public class de.dlyt.yanndroid.dualwallpaper.ui.activity.CropWallpaperActivity
+-keep public class de.dlyt.yanndroid.dualwallpaper.ui.view.CropImageView
+-keep public class de.dlyt.yanndroid.dualwallpaper.ui.fragment.PreferencesFragment
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
-
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Preserve stack trace line numbers for diagnostics
+-keepattributes SourceFile,LineNumberTable
