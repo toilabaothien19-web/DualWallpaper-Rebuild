@@ -1,11 +1,9 @@
 package de.dlyt.yanndroid.dualwallpaper.ui.fragment;
 
 import android.content.ActivityNotFoundException;
-import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
-import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.res.ColorStateList;
@@ -16,13 +14,11 @@ import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.text.format.DateFormat;
-import android.util.Log;
 import android.util.TypedValue;
 import android.view.View;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 import androidx.preference.DropDownPreference;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
@@ -33,12 +29,9 @@ import com.google.android.material.tabs.TabLayoutMediator;
 
 import java.util.ArrayList;
 import java.util.Calendar;
-import java.util.Collections;
 import java.util.Date;
 import java.util.List;
-import java.util.Locale;
 
-import de.dlyt.yanndroid.dualwallpaper.BuildConfig;
 import de.dlyt.yanndroid.dualwallpaper.Preferences;
 import de.dlyt.yanndroid.dualwallpaper.R;
 import de.dlyt.yanndroid.dualwallpaper.trigger.ThemeTrigger;
@@ -55,11 +48,7 @@ import dev.oneuiproject.oneui.utils.PreferenceUtils;
 
 public class PreferencesFragment extends PreferenceFragmentCompat {
 
-    private static final String TAG = "PreferencesFragment";
-    private static final String SAMSUNG_DRESSROOM_PACKAGE = "com.samsung.android.app.dressroom";
-    private static final String ANDROID_SETTINGS_PACKAGE = "com.android.settings";
     private static final String SAMSUNG_WALLPAPER_SETTING_ACTION = "com.samsung.intent.action.WALLPAPER_SETTING";
-    private static final String SAMSUNG_ANDROID_WALLPAPER_SETTING_ACTION = "com.samsung.android.intent.action.WALLPAPER_SETTING";
 
     private Context mContext;
     private Preferences mPreferences;
@@ -278,151 +267,20 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
     }
 
     /**
-     * Discovers and launches the public Wallpaper & Style Activity directly:
-     * 1. Scans exported, unprotected Activities in com.samsung.android.app.dressroom
-     * 2. Scans exported, unprotected Wallpaper/DressRoom Activities in com.android.settings
-     * 3. Tries Samsung wallpaper setting actions (only if exported & unprotected)
-     * 4. Falls back to Settings.ACTION_SETTINGS (with debug Logcat/Toast diagnostics)
+     * Checks whether Samsung's Wallpaper & Style action resolves to an enabled, exported,
+     * permission-free Activity. On One UI 7/8+ where Samsung locks this behind a system permission,
+     * or on non-Samsung devices, this returns false so the button is cleanly omitted.
      */
-    private void openWallpaperAndStyle() {
-        if (mContext == null) return;
+    private boolean canOpenSamsungWallpaperAndStyle() {
+        if (mContext == null) return false;
         PackageManager pm = mContext.getPackageManager();
-        if (pm == null) {
-            safeStartActivityWithFallbacks(new Intent(Settings.ACTION_SETTINGS));
-            return;
-        }
-
-        // Step 1: Direct scan of com.samsung.android.app.dressroom
-        List<ActivityInfo> dressroomPublic = findPublicActivities(pm, SAMSUNG_DRESSROOM_PACKAGE);
-        Collections.sort(dressroomPublic, (a, b) ->
-                Integer.compare(scoreDressroomActivity(b.name), scoreDressroomActivity(a.name)));
-        if (BuildConfig.DEBUG) {
-            logPublicActivities("dressroom", dressroomPublic);
-        }
-        for (ActivityInfo ai : dressroomPublic) {
-            Intent intent = new Intent().setComponent(new ComponentName(SAMSUNG_DRESSROOM_PACKAGE, ai.name));
-            if (tryStartActivityDirect(intent)) {
-                return;
-            }
-        }
-
-        // Step 2: Direct scan of com.android.settings for Wallpaper / DressRoom entries (excluding LiveWallpaper)
-        List<ActivityInfo> settingsPublic = findPublicActivities(pm, ANDROID_SETTINGS_PACKAGE);
-        List<ActivityInfo> settingsWallpaper = new ArrayList<>();
-        for (ActivityInfo ai : settingsPublic) {
-            String lower = ai.name != null ? ai.name.toLowerCase(Locale.ROOT) : "";
-            if (lower.contains("livewallpaper") || lower.contains("livepicker")) {
-                continue;
-            }
-            if (lower.contains("wallpaper") || lower.contains("dressroom")) {
-                settingsWallpaper.add(ai);
-            }
-        }
-        Collections.sort(settingsWallpaper, (a, b) ->
-                Integer.compare(scoreDressroomActivity(b.name), scoreDressroomActivity(a.name)));
-        if (BuildConfig.DEBUG) {
-            logPublicActivities("settings-wallpaper", settingsWallpaper);
-        }
-        for (ActivityInfo ai : settingsWallpaper) {
-            Intent intent = new Intent().setComponent(new ComponentName(ANDROID_SETTINGS_PACKAGE, ai.name));
-            if (tryStartActivityDirect(intent)) {
-                return;
-            }
-        }
-
-        // Step 3: Remaining Samsung wallpaper setting actions (only if exported && permission == null)
-        String[] samsungActions = new String[]{
-                SAMSUNG_WALLPAPER_SETTING_ACTION,
-                SAMSUNG_ANDROID_WALLPAPER_SETTING_ACTION
-        };
-        for (String action : samsungActions) {
-            Intent actionIntent = new Intent(action);
-            ResolveInfo resolved = pm.resolveActivity(actionIntent, 0);
-            if (resolved != null && resolved.activityInfo != null) {
-                ActivityInfo ai = resolved.activityInfo;
-                if (ai.enabled && ai.exported && ai.permission == null && tryStartActivityDirect(actionIntent)) {
-                    return;
-                }
-            }
-        }
-
-        // Step 4: Final fallback to system Settings + debug diagnostic notice
-        if (BuildConfig.DEBUG && dressroomPublic.isEmpty()) {
-            Toast.makeText(mContext,
-                    "Debug: dressroom không có Activity công khai nào (0)",
-                    Toast.LENGTH_SHORT).show();
-        }
-        safeStartActivityWithFallbacks(new Intent(Settings.ACTION_SETTINGS));
-    }
-
-    private List<ActivityInfo> findPublicActivities(PackageManager pm, String packageName) {
-        List<ActivityInfo> result = new ArrayList<>();
-        PackageInfo pkgInfo = getPackageInfoWithActivities(pm, packageName);
-        if (pkgInfo == null || pkgInfo.activities == null) {
-            return result;
-        }
-        for (ActivityInfo ai : pkgInfo.activities) {
-            if (ai != null && ai.name != null && ai.enabled && ai.exported && ai.permission == null) {
-                result.add(ai);
-            }
-        }
-        return result;
-    }
-
-    @Nullable
-    @SuppressWarnings("deprecation")
-    private PackageInfo getPackageInfoWithActivities(PackageManager pm, String packageName) {
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                return pm.getPackageInfo(packageName,
-                        PackageManager.PackageInfoFlags.of(PackageManager.GET_ACTIVITIES));
-            }
-            return pm.getPackageInfo(packageName, PackageManager.GET_ACTIVITIES);
-        } catch (PackageManager.NameNotFoundException | RuntimeException e) {
-            return null;
-        }
-    }
-
-    private static int scoreDressroomActivity(@Nullable String activityName) {
-        if (activityName == null) return 0;
-        String lower = activityName.toLowerCase(Locale.ROOT);
-        int score = 0;
-
-        if (lower.contains("wallpapersetting")) score += 120;
-        if (lower.contains("dressroom")) score += 110;
-        if (lower.contains("main")) score += 100;
-        if (lower.contains("style")) score += 90;
-        if (lower.contains("home")) score += 80;
-
-        if (lower.contains("preview")) score -= 50;
-        if (lower.contains("crop")) score -= 50;
-        if (lower.contains("picker")) score -= 50;
-        if (lower.contains("lock")) score -= 40;
-        if (lower.contains("theme")) score -= 40;
-        if (lower.contains("color")) score -= 40;
-        if (lower.contains("livewallpaper") || lower.contains("livepicker")) score -= 200;
-
-        return score;
-    }
-
-    private static void logPublicActivities(String label, List<ActivityInfo> activities) {
-        StringBuilder sb = new StringBuilder();
-        sb.append("Public activities [").append(label).append("] (").append(activities.size()).append("): ");
-        for (int i = 0; i < activities.size(); i++) {
-            if (i > 0) sb.append(", ");
-            sb.append(activities.get(i).name);
-        }
-        Log.d(TAG, sb.toString());
-    }
-
-    private boolean tryStartActivityDirect(Intent intent) {
-        if (intent == null || mContext == null) return false;
-        try {
-            startActivity(intent);
-            return true;
-        } catch (ActivityNotFoundException | SecurityException ignored) {
+        if (pm == null) return false;
+        ResolveInfo resolved = pm.resolveActivity(new Intent(SAMSUNG_WALLPAPER_SETTING_ACTION), 0);
+        if (resolved == null || resolved.activityInfo == null) {
             return false;
         }
+        ActivityInfo ai = resolved.activityInfo;
+        return ai.enabled && ai.exported && ai.permission == null;
     }
 
     /**
@@ -489,10 +347,12 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
                     mContext.getString(R.string.related_display_settings),
                     v -> safeStartActivityWithFallbacks(new Intent(Settings.ACTION_DISPLAY_SETTINGS))
             );
-            mRelativeLinkCard.addButton(
-                    mContext.getString(R.string.related_wallpaper_and_style),
-                    v -> openWallpaperAndStyle()
-            );
+            if (canOpenSamsungWallpaperAndStyle()) {
+                mRelativeLinkCard.addButton(
+                        mContext.getString(R.string.related_wallpaper_and_style),
+                        v -> safeStartActivityWithFallbacks(new Intent(SAMSUNG_WALLPAPER_SETTING_ACTION))
+                );
+            }
             mRelativeLinkCard.addButton(
                     mContext.getString(R.string.related_app_info),
                     v -> safeStartActivityWithFallbacks(new Intent(
