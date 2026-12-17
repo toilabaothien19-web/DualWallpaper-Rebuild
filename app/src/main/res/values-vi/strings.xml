@@ -77,7 +77,7 @@
     <string name="preference_apply_lock_title">"Áp dụng cho Màn hình khóa"</string>
     <string name="preference_apply_lock_summary">"Cập nhật hình nền Màn hình khóa khi đổi giao diện hoặc theo lịch biểu."</string>
     <string name="preference_wait_screen_off_title">"Đợi tắt màn hình mới đổi"</string>
-    <string name="preference_wait_screen_off_summary">"Trì hoãn áp hình nền cho đến khi tắt màn hình để tránh giật khi đang chơi game hoặc xem video."</string>
+    <string name="preference_wait_screen_off_summary">"Chỉ áp dụng cho đổi tự động; thao tác tay vẫn đổi ngay."</string>
     <string name="preference_diagnostics_title">"Kiểm tra hoạt động nền"</string>
     <string name="preference_diagnostics_summary">"Kiểm tra tối ưu pin, quyền báo thức chính xác và lần đổi hình nền gần nhất."</string>
 
@@ -142,7 +142,11 @@
     <string name="preference_category_tools">"Tự động hóa &amp; Sao lưu"</string>
     <string name="preference_modes_routines_title">"Samsung Chế độ và Lịch trình"</string>
     <string name="preference_modes_routines_summary">"Kết nối các hành động đổi hình nền nhanh với Modes &amp; Routines hoặc phím tắt ứng dụng."</string>
-    <string name="modes_routines_guide_message">"Bạn có thể kích hoạt DualWallpaper ngay trong Chế độ và Lịch trình (Modes &amp; Routines) của Samsung chỉ với 3 bước:\n\n1. Mở Cài đặt → Chế độ và Lịch trình → Thêm lịch trình.\n2. Chọn điều kiện \"Nếu\" (thời gian, địa điểm, cắm sạc, mở ứng dụng...).\n3. Ở mục \"Thì\", chọn Ứng dụng → Mở ứng dụng hoặc thực hiện hành động ứng dụng → DualWallpaper và chọn Sáng / Tối, Bật / Tắt, Bộ Sáng hoặc Bộ Tối.\n\nMẹo: Bạn cũng có thể nhấn giữ biểu tượng DualWallpaper để dùng nhanh các hành động này."</string>
+    <string name="modes_routines_guide_message">"Bạn có thể kích hoạt DualWallpaper ngay trong Chế độ và Lịch trình (Modes &amp; Routines) của Samsung chỉ với 3 bước:\n\n1. Mở Cài đặt → Chế độ và Lịch trình → Thêm lịch trình.\n2. Chọn điều kiện \"Nếu\" (Chế độ tối, thời gian, cắm sạc, mở ứng dụng...).\n3. Ở mục \"Thì\", chọn Ứng dụng → Mở ứng dụng hoặc thực hiện hành động ứng dụng → DualWallpaper và chọn Sáng / Tối, Bật / Tắt, Bộ Sáng hoặc Bộ Tối.\n\nLưu ý quan trọng (tạo 2 lịch trình riêng): One UI thường không tự đảo ngược hành động phím tắt của ứng dụng bên thứ ba khi kết thúc lịch trình. Nếu bật Chỉ dùng ảnh tĩnh để bám theo Chế độ tối, hãy tạo 2 lịch trình riêng:\n• Lịch trình 1: Nếu Chế độ tối Bật → Thì Bộ Tối\n• Lịch trình 2: Nếu Chế độ tối Tắt → Thì Bộ Sáng\n\nMẹo: Bạn cũng có thể nhấn giữ biểu tượng DualWallpaper để dùng nhanh 4 hành động này."</string>
+
+    <string name="preference_how_it_works_title">"Cách hoạt động &amp; Mẹo One UI"</string>
+    <string name="preference_how_it_works_summary">"Giải thích ngắn về chế độ Live/Tĩnh, phím tắt, mẹo One UI và cập nhật."</string>
+    <string name="how_it_works_dialog_message">"1. Dịch vụ hình nền động vs Chỉ dùng ảnh tĩnh\n• Dịch vụ hình nền động (mặc định): 0 FPS, gần như không tốn pin nền. Trong Cài đặt máy sẽ hiện nhãn \"Live\", nhưng ngoài Màn hình chính vẫn là ảnh tĩnh sắc nét của bạn, lấy đúng bảng màu Material You và tự bắt tức thì Chế độ tối / Tiết kiệm pin.\n• Chỉ dùng ảnh tĩnh: Gỡ nhãn \"Live\" trong Cài đặt, nhưng Android 13–16 không báo đổi Chế độ tối tức thì cho app khi đã đóng — hãy kết hợp Hẹn giờ, Bình minh/Hoàng hôn hoặc 2 lịch trình Samsung Routines.\n\n2. 4 phím tắt &amp; ghi đè tạm thời\n• Nhấn giữ biểu tượng app để dùng Sáng / Tối, Bật / Tắt, Bộ Sáng, Bộ Tối. Các lệnh đổi tay áp dụng ngay (bỏ qua Đợi tắt màn hình) và giữ nguyên cho đến lần bấm tiếp theo hoặc khi hệ thống thực sự đổi Chế độ tối, tới mốc hẹn giờ/mặt trời mới hoặc đổi Tiết kiệm pin.\n\n3. Tránh làm tối kép trên One UI\n• Nếu hình nền Tối bị tối hơn dự kiến, vào Cài đặt → Hình nền và phong cách và tắt \"Làm mờ hình nền khi bật chế độ Tối\".\n\n4. Báo thức chính xác &amp; Pin Không hạn chế\n• Quyền Báo thức chính xác chỉ cần cho chế độ Hẹn giờ hoặc Bình minh / Hoàng hôn. Nên chọn Pin: Không hạn chế để hệ điều hành không làm trễ lúc đổi hình nền.\n\n5. Cập nhật &amp; chuyển từ Debug sang Release\n• Khi cập nhật, app mở trình duyệt tải file .apk trực tiếp từ GitHub Releases (không xin quyền cài gói để sạch trước Google Play Protect). Trước khi gỡ bản thử nghiệm Debug để cài bản Release chính thức, hãy dùng \"Sao lưu cài đặt\" (.zip) để giữ nguyên thiết lập và hình nền."</string>
 
     <string name="preference_backup_export_title">"Sao lưu cài đặt"</string>
     <string name="preference_backup_export_summary">"Xuất toàn bộ thiết lập và hình nền (tùy chọn) ra tệp .zip."</string>
@@ -220,13 +224,13 @@
     <string name="create_dark_no_light_source">"Chưa có ảnh Sáng ở màn hình đã chọn. Vui lòng chọn ảnh Sáng trước."</string>
 
     <string name="preference_power_save_dark_title">"Tự chuyển bộ Tối khi bật Tiết kiệm pin"</string>
-    <string name="preference_power_save_dark_summary">"Tự động chuyển sang hình nền Tối khi chế độ Tiết kiệm pin đang bật."</string>
-    <string name="preference_power_save_dark_summary_static_note">"Tự chuyển bộ Tối khi bật Tiết kiệm pin. Để tự bắt tức thì cần dịch vụ hình nền đang hoạt động (tắt chế độ Chỉ dùng ảnh tĩnh)."</string>
+    <string name="preference_power_save_dark_summary">"Tự chuyển sang bộ Tối khi bật Tiết kiệm pin và quay lại bình thường khi tắt."</string>
+    <string name="preference_power_save_dark_summary_static_note">"Cần dịch vụ hình nền động để tự bắt tức thì (hãy tắt chế độ Chỉ dùng ảnh tĩnh)."</string>
 
     <string name="preference_static_only_title">"Chỉ dùng ảnh tĩnh"</string>
-    <string name="preference_static_only_summary">"Áp hình nền tĩnh tiêu chuẩn, không gắn dịch vụ hình nền động (xóa nhãn Live trong Hình nền và phong cách)."</string>
+    <string name="preference_static_only_summary">"Gỡ nhãn Live trong Cài đặt máy; không tự đổi tức thì theo Chế độ tối trừ khi dùng Hẹn giờ hoặc Samsung Routines."</string>
     <string name="static_only_confirm_title">"Bật chế độ Chỉ dùng ảnh tĩnh?"</string>
-    <string name="static_only_confirm_message">"Ưu điểm:\n• Xóa nhãn \"Live\" và hiển thị đúng ảnh xem trước Màn hình chính trong Hình nền và phong cách của One UI.\n• Hoạt động tốt với Hẹn giờ, Bình minh / Hoàng hôn, Modes &amp; Routines hoặc phím tắt tay.\n\nHạn chế:\n• Trên Android 13–16, khi không gắn dịch vụ hình nền động, app không còn tự bắt tức thì sự kiện đổi Chế độ tối hệ thống hay Tiết kiệm pin khi đã đóng."</string>
+    <string name="static_only_confirm_message">"Ưu điểm:\n• Gỡ nhãn \"Live\" và hiển thị đúng ảnh xem trước Màn hình chính trong Hình nền và phong cách của One UI.\n• Hoạt động tốt với Hẹn giờ, Bình minh / Hoàng hôn, Modes &amp; Routines hoặc phím tắt tay.\n\nHạn chế:\n• Trên Android 13–16, khi không gắn dịch vụ hình nền động, app không còn tự bắt tức thì sự kiện đổi Chế độ tối hay Tiết kiệm pin khi đã đóng.\n\nMẹo Samsung Routines:\n• One UI thường không tự đảo ngược hành động phím tắt bên thứ ba. Hãy tạo 2 lịch trình riêng:\n  1) Chế độ tối Bật → DualWallpaper: Bộ Tối\n  2) Chế độ tối Tắt → DualWallpaper: Bộ Sáng"</string>
     <string name="static_only_confirm_enable">"Bật ngay"</string>
     <string name="static_only_enabled_toast">"Đã bật Chỉ dùng ảnh tĩnh và áp lại hình nền tĩnh."</string>
     <string name="static_only_disabled_title">"Đã tắt Chỉ dùng ảnh tĩnh"</string>
@@ -234,7 +238,7 @@
     <string name="static_only_live_disabled_toast">"Hãy tắt mục \"Chỉ dùng ảnh tĩnh\" trước khi gắn dịch vụ hình nền."</string>
 
     <string name="preference_oneui_double_dimming_title">"Mẹo: Tránh làm tối kép trên One UI"</string>
-    <string name="preference_oneui_double_dimming_summary">"Nếu ảnh nền Tối bị tối hơn dự kiến, hãy vào Cài đặt → Hình nền và phong cách và tắt \"Làm tối hình nền khi bật Chế độ tối\"."</string>
+    <string name="preference_oneui_double_dimming_summary">"Nếu ảnh nền Tối bị tối hơn dự kiến, hãy vào Cài đặt → Hình nền và phong cách và tắt \"Làm mờ hình nền khi bật chế độ Tối\"."</string>
 
     <string name="diagnostics_source_sun">"Bình minh / Hoàng hôn"</string>
     <string name="diagnostics_source_power_save">"Tiết kiệm pin"</string>

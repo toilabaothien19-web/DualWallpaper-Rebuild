@@ -113,6 +113,23 @@ jobs:
           fi
           ls -lh dist/
 
+      - name: Prepare release notes
+        id: notes
+        env:
+          TAG: ${{ steps.meta.outputs.tag_name }}
+          INPUT_NOTES: ${{ inputs.release_notes }}
+        run: |
+          mkdir -p dist
+          if [ -n "$INPUT_NOTES" ]; then
+            printf '%s\n' "$INPUT_NOTES" > dist/release-notes.md
+            echo "body_path=dist/release-notes.md" >> "$GITHUB_OUTPUT"
+          elif [ -f "docs/RELEASE_NOTES_${TAG}.md" ]; then
+            cp "docs/RELEASE_NOTES_${TAG}.md" dist/release-notes.md
+            echo "body_path=dist/release-notes.md" >> "$GITHUB_OUTPUT"
+          else
+            echo "body_path=" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Clean up temporary keystore
         if: always()
         run: rm -f "${RUNNER_TEMP}/release-keystore.jks"
@@ -125,5 +142,5 @@ jobs:
           name: DualWallpaper Rebuild ${{ steps.meta.outputs.tag_name }}
           prerelease: ${{ steps.meta.outputs.prerelease }}
           generate_release_notes: true
-          body: ${{ inputs.release_notes }}
+          body_path: ${{ steps.notes.outputs.body_path }}
           files: dist/*.apk

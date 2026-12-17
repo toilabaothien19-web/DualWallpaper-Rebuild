@@ -116,6 +116,11 @@
         android:title="@string/preference_modes_routines_title" />
 
     <Preference
+        android:key="how_it_works_guide"
+        android:summary="@string/preference_how_it_works_summary"
+        android:title="@string/preference_how_it_works_title" />
+
+    <Preference
         android:key="backup_export"
         android:summary="@string/preference_backup_export_summary"
         android:title="@string/preference_backup_export_title" />

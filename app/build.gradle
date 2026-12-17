@@ -14,7 +14,7 @@ def localeDirs = resDir.listFiles(new FilenameFilter() {
 })
 def locales = localeDirs != null ? localeDirs.collect { it.name.substring(7) }.sort() : []
 
-def baseVersionCode = 10
+def baseVersionCode = 300
 def baseVersionName = "0.3.0"
 def rawRunNumber = System.getenv("GITHUB_RUN_NUMBER")
 def ciRunNumber = (rawRunNumber != null && rawRunNumber.isInteger()) ? Integer.parseInt(rawRunNumber) : 0

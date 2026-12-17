@@ -198,6 +198,7 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
         Preference createDarkFromLightPref = findPreference("create_dark_from_light");
         mDiagnosticsPreference = findPreference("diagnostics");
         Preference modesRoutinesPref = findPreference("modes_routines_guide");
+        Preference howItWorksPref = findPreference("how_it_works_guide");
         Preference backupExportPref = findPreference("backup_export");
         Preference backupImportPref = findPreference("backup_import");
 
@@ -436,6 +437,13 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
         if (modesRoutinesPref != null) {
             modesRoutinesPref.setOnPreferenceClickListener(preference -> {
                 showModesRoutinesGuideDialog();
+                return true;
+            });
+        }
+
+        if (howItWorksPref != null) {
+            howItWorksPref.setOnPreferenceClickListener(preference -> {
+                showHowItWorksGuideDialog();
                 return true;
             });
         }
@@ -934,6 +942,15 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
         new AlertDialog.Builder(mContext)
                 .setTitle(R.string.preference_modes_routines_title)
                 .setMessage(R.string.modes_routines_guide_message)
+                .setPositiveButton(R.string.diagnostics_close, null)
+                .show();
+    }
+
+    private void showHowItWorksGuideDialog() {
+        if (mContext == null) return;
+        new AlertDialog.Builder(mContext)
+                .setTitle(R.string.preference_how_it_works_title)
+                .setMessage(R.string.how_it_works_dialog_message)
                 .setPositiveButton(R.string.diagnostics_close, null)
                 .show();
     }

@@ -80,7 +80,7 @@
     <string name="preference_apply_lock_title">"Apply to Lock screen"</string>
     <string name="preference_apply_lock_summary">"Update the Lock screen wallpaper when switching themes or schedules."</string>
     <string name="preference_wait_screen_off_title">"Wait for screen off"</string>
-    <string name="preference_wait_screen_off_summary">"Delay wallpaper changes until the screen turns off to avoid stutter during games or videos."</string>
+    <string name="preference_wait_screen_off_summary">"Applies to automatic triggers only; manual actions still switch immediately."</string>
     <string name="preference_diagnostics_title">"Background diagnostics"</string>
     <string name="preference_diagnostics_summary">"Check battery settings, exact alarm permission, and last wallpaper update."</string>
 
@@ -145,7 +145,11 @@
     <string name="preference_category_tools">"Automation &amp; Backup"</string>
     <string name="preference_modes_routines_title">"Samsung Modes &amp; Routines"</string>
     <string name="preference_modes_routines_summary">"Connect instant wallpaper actions to Samsung Routines or app icon shortcuts."</string>
-    <string name="modes_routines_guide_message">"You can trigger DualWallpaper directly from Samsung Modes &amp; Routines in 3 steps:\n\n1. Open Settings → Modes and Routines → Add routine.\n2. Choose your \"If\" trigger (time, location, charging, app opened, etc.).\n3. Under \"Then\", choose Apps → Open an app or do an app action → DualWallpaper, and select Light / Dark, On / Off, Light set, or Dark set.\n\nTip: You can also long-press the DualWallpaper app icon for the same quick actions."</string>
+    <string name="modes_routines_guide_message">"You can trigger DualWallpaper directly from Samsung Modes &amp; Routines in 3 steps:\n\n1. Open Settings → Modes and Routines → Add routine.\n2. Choose your \"If\" trigger (Dark mode, time, charging, app opened, etc.).\n3. Under \"Then\", choose Apps → Open an app or do an app action → DualWallpaper, and pick Light / Dark, On / Off, Light set, or Dark set.\n\nImportant (2-routine tip): Samsung One UI does not automatically reverse third-party app shortcut actions when a routine ends. To follow Dark mode in Static-only mode, create 2 separate routines:\n• Routine 1: If Dark mode is On → Then Dark set\n• Routine 2: If Dark mode is Off → Then Light set\n\nTip: You can also long-press the DualWallpaper app icon for the same 4 quick actions."</string>
+
+    <string name="preference_how_it_works_title">"How it works &amp; One UI tips"</string>
+    <string name="preference_how_it_works_summary">"Quick guide to live vs. static mode, shortcuts, One UI tips, and updates."</string>
+    <string name="how_it_works_dialog_message">"1. Live Wallpaper Service vs. Static-Only Mode\n• Live service (default): 0 FPS, near-zero battery. One UI Settings shows a \"Live\" badge, but your real Home screen still renders your crisp static wallpaper with full Material You colors and instant Dark Mode / Battery Saver switching.\n• Static-only mode: Removes the \"Live\" badge, but Android 13–16 won't notify closed apps of instant Dark Mode changes—pair it with Schedule, Sunrise/Sunset, or 2 Samsung Routines.\n\n2. 4 App Shortcuts &amp; Temporary Override\n• Long-press the app icon for Light / Dark, On / Off, Light set, or Dark set. Manual Light/Dark selections apply immediately (even if Wait for Screen Off is on) and stay active until your next tap or until the OS genuinely toggles Dark Mode, hits the next schedule/sun boundary, or toggles Battery Saver.\n\n3. Avoid Double-Dimming on One UI\n• If Dark wallpapers look darker than expected, open Settings → Wallpaper and style and turn off \"Dim wallpaper when Dark mode is on\".\n\n4. Exact Alarm &amp; Unrestricted Battery\n• Exact alarm permission is only needed for Fixed Schedule or Sunrise/Sunset. Setting Battery to Unrestricted prevents Android from delaying background transitions.\n\n5. Updates &amp; Switching Debug → Release\n• Updates open in your system browser to download the .apk directly from GitHub Releases (no package-install permission, keeping Google Play Protect clean). Before replacing a Debug build with an official Release build, export a .zip backup first so you can restore all settings and wallpapers."</string>
 
     <string name="preference_backup_export_title">"Back up settings"</string>
     <string name="preference_backup_export_summary">"Save your preferences and optional wallpapers to a .zip file."</string>
@@ -223,13 +227,13 @@
     <string name="create_dark_no_light_source">"No Light wallpaper found for the selected screen(s). Please pick a Light wallpaper first."</string>
 
     <string name="preference_power_save_dark_title">"Dark wallpaper in Power saving"</string>
-    <string name="preference_power_save_dark_summary">"Automatically switch to Dark wallpapers while Battery Saver is enabled."</string>
-    <string name="preference_power_save_dark_summary_static_note">"Automatically switch to Dark wallpapers in Battery Saver. Instant detection requires the Live Wallpaper service (turn off Static-only mode)."</string>
+    <string name="preference_power_save_dark_summary">"Automatically switches to Dark wallpapers while Battery Saver is on and restores normal mode when off."</string>
+    <string name="preference_power_save_dark_summary_static_note">"Requires the Live Wallpaper service for instant detection (turn off Static wallpapers only)."</string>
 
     <string name="preference_static_only_title">"Static wallpapers only"</string>
-    <string name="preference_static_only_summary">"Apply standard static wallpapers without attaching DualWallpaperService (removes the Live label in Wallpaper &amp; Style)."</string>
+    <string name="preference_static_only_summary">"Removes the Live label in system Settings; won\'t instantly follow Dark mode unless using Schedule or Samsung Routines."</string>
     <string name="static_only_confirm_title">"Enable Static-only mode?"</string>
-    <string name="static_only_confirm_message">"Pros:\n• Removes the \"Live\" label and shows the real static Home preview in One UI Wallpaper &amp; Style.\n• Works seamlessly with Schedule, Sunrise/Sunset, Modes &amp; Routines, and quick shortcuts.\n\nLimitations:\n• On Android 13–16, without the wallpaper service attached, DualWallpaper cannot instantly detect OS Dark Mode or Power Saving changes while closed."</string>
+    <string name="static_only_confirm_message">"Pros:\n• Removes the \"Live\" label and shows the real static Home preview in One UI Wallpaper &amp; Style.\n• Works seamlessly with Schedule, Sunrise/Sunset, Modes &amp; Routines, and quick shortcuts.\n\nLimitations:\n• On Android 13–16, without the wallpaper service attached, DualWallpaper cannot instantly detect OS Dark Mode or Power Saving changes while closed.\n\nSamsung Routines tip:\n• One UI does not automatically reverse third-party app actions. Create 2 separate routines instead:\n  1) Dark mode On → DualWallpaper: Dark set\n  2) Dark mode Off → DualWallpaper: Light set"</string>
     <string name="static_only_confirm_enable">"Enable"</string>
     <string name="static_only_enabled_toast">"Static-only mode enabled and static wallpapers applied."</string>
     <string name="static_only_disabled_title">"Static-only mode turned off"</string>
