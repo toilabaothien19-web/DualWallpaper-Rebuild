@@ -5,33 +5,103 @@ import android.content.SharedPreferences;
 
 import androidx.preference.PreferenceManager;
 
+import de.dlyt.yanndroid.dualwallpaper.trigger.ThemeTrigger;
+import de.dlyt.yanndroid.dualwallpaper.trigger.TimeTrigger;
+import de.dlyt.yanndroid.dualwallpaper.utils.WallpaperUtil.WallpaperType;
+
 public class Preferences {
 
-    private Context mContext;
-    private SharedPreferences mSharedPreferences;
+    public static final String KEY_SERVICE_ENABLED = "service_enabled";
+    public static final String KEY_SERVICE_MODE = "service_mode";
+    public static final String KEY_SCHEDULE_START = "schedule_start";
+    public static final String KEY_SCHEDULE_END = "schedule_end";
+
+    public static final String MODE_THEME = "0";
+    public static final String MODE_TIME = "1";
+
+    private static final String KEY_LAST_APPLIED_PREFIX = "last_applied_stamp_";
+    private static final String KEY_LAST_APPLIED_DARK_PREFIX = "last_applied_dark_";
+
+    private final Context mContext;
+    private final SharedPreferences mSharedPreferences;
 
     public Preferences(Context context) {
-        this.mContext = context;
-        this.mSharedPreferences = PreferenceManager.getDefaultSharedPreferences(mContext);
+        this.mContext = context.getApplicationContext();
+        this.mSharedPreferences = PreferenceManager.getDefaultSharedPreferences(this.mContext);
     }
 
     public boolean isEnabled() {
-        return mSharedPreferences.getBoolean("service_enabled", false);
+        return mSharedPreferences.getBoolean(KEY_SERVICE_ENABLED, false);
+    }
+
+    public void setEnabled(boolean enabled) {
+        mSharedPreferences.edit().putBoolean(KEY_SERVICE_ENABLED, enabled).apply();
     }
 
     public boolean changeWithTheme() {
-        return mSharedPreferences.getString("service_mode", "0").equals("0");
+        String mode = mSharedPreferences.getString(KEY_SERVICE_MODE, MODE_THEME);
+        return MODE_THEME.equals(mode);
     }
 
     public int getScheduleStart() {
-        return mSharedPreferences.getInt("schedule_start", 1140);
+        return mSharedPreferences.getInt(KEY_SCHEDULE_START, 1140);
     }
 
     public int getScheduleEnd() {
-        return mSharedPreferences.getInt("schedule_end", 420);
+        return mSharedPreferences.getInt(KEY_SCHEDULE_END, 420);
     }
 
     public void setScheduleTime(int startTime, int endTime) {
-        mSharedPreferences.edit().putInt("schedule_start", startTime).putInt("schedule_end", endTime).apply();
+        mSharedPreferences.edit()
+                .putInt(KEY_SCHEDULE_START, startTime)
+                .putInt(KEY_SCHEDULE_END, endTime)
+                .apply();
+    }
+
+    /**
+     * Returns whether Dark Mode wallpaper should currently be active according to the selected trigger.
+     */
+    public boolean isDesiredDarkMode(Context context) {
+        if (changeWithTheme()) {
+            return ThemeTrigger.isNowDark(context.getResources().getConfiguration());
+        } else {
+            return TimeTrigger.isNowDark(this);
+        }
+    }
+
+    /**
+     * Checks whether the exact wallpaper file (identified by target screen, dark state, and file timestamp)
+     * was already applied, preventing redundant WallpaperManager calls and Material You reload loops.
+     */
+    public boolean isAlreadyApplied(WallpaperType type, boolean darkMode, long fileLastModified) {
+        String slot = type.home ? "home" : "lock";
+        long lastStamp = mSharedPreferences.getLong(KEY_LAST_APPLIED_PREFIX + slot, -1L);
+        int lastDark = mSharedPreferences.getInt(KEY_LAST_APPLIED_DARK_PREFIX + slot, -1);
+        return lastStamp == fileLastModified && lastDark == (darkMode ? 1 : 0);
+    }
+
+    public void markApplied(WallpaperType type, boolean darkMode, long fileLastModified) {
+        String slot = type.home ? "home" : "lock";
+        mSharedPreferences.edit()
+                .putLong(KEY_LAST_APPLIED_PREFIX + slot, fileLastModified)
+                .putInt(KEY_LAST_APPLIED_DARK_PREFIX + slot, darkMode ? 1 : 0)
+                .apply();
+    }
+
+    public void clearAppliedState(boolean home) {
+        String slot = home ? "home" : "lock";
+        mSharedPreferences.edit()
+                .remove(KEY_LAST_APPLIED_PREFIX + slot)
+                .remove(KEY_LAST_APPLIED_DARK_PREFIX + slot)
+                .apply();
+    }
+
+    public void clearAllAppliedState() {
+        mSharedPreferences.edit()
+                .remove(KEY_LAST_APPLIED_PREFIX + "home")
+                .remove(KEY_LAST_APPLIED_DARK_PREFIX + "home")
+                .remove(KEY_LAST_APPLIED_PREFIX + "lock")
+                .remove(KEY_LAST_APPLIED_DARK_PREFIX + "lock")
+                .apply();
     }
 }

@@ -5,6 +5,8 @@ import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.os.Build;
+import android.util.Log;
 
 import java.util.Calendar;
 
@@ -13,62 +15,135 @@ import de.dlyt.yanndroid.dualwallpaper.utils.WallpaperUtil;
 
 public class TimeTrigger extends BroadcastReceiver {
 
+    private static final String TAG = "TimeTrigger";
+
     public static final String ACTION_SET_NIGHT = "de.dlyt.yanndroid.dualwallpaper.SET_NIGHT";
     public static final String ACTION_SET_DAY = "de.dlyt.yanndroid.dualwallpaper.SET_DAY";
 
+    private static final int REQUEST_CODE_NIGHT = 2001;
+    private static final int REQUEST_CODE_DAY = 2002;
+
     @Override
     public void onReceive(Context context, Intent intent) {
-        if (intent.getAction() == null) return;
-
-        WallpaperUtil wallpaperUtil = new WallpaperUtil(context);
-
-        if (intent.getAction().equals(ACTION_SET_NIGHT)) {
-            wallpaperUtil.loadWallpapers(true);
-        } else if (intent.getAction().equals(ACTION_SET_DAY)) {
-            wallpaperUtil.loadWallpapers(false);
+        if (intent == null || intent.getAction() == null) return;
+        String action = intent.getAction();
+        if (!ACTION_SET_NIGHT.equals(action) && !ACTION_SET_DAY.equals(action)) {
+            return;
         }
+
+        Context appContext = context.getApplicationContext();
+        Preferences preferences = new Preferences(appContext);
+        if (!preferences.isEnabled() || preferences.changeWithTheme()) {
+            stop(appContext);
+            return;
+        }
+
+        // Schedule the next occurrence immediately so transitions continue daily (DST & Doze safe).
+        scheduleAlarms(appContext);
+
+        boolean targetDark = ACTION_SET_NIGHT.equals(action);
+        PendingResult pendingResult = goAsync();
+        new WallpaperUtil(appContext).applyWallpapersAsync(targetDark, false, () -> {
+            try {
+                pendingResult.finish();
+            } catch (IllegalStateException ignored) {
+            }
+        });
     }
 
     public static void start(Context context) {
-        //TODO AlarmManager || JobScheduler || WorkManager ?
+        Context appContext = context.getApplicationContext();
+        scheduleAlarms(appContext);
+        Preferences preferences = new Preferences(appContext);
+        new WallpaperUtil(appContext).applyWallpapersAsync(isNowDark(preferences), false, null);
+    }
 
-        Preferences preferences = new Preferences(context);
-        AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-        alarmManager.setRepeating(AlarmManager.RTC_WAKEUP, getNextTimeMillis(preferences.getScheduleStart()), AlarmManager.INTERVAL_DAY, getTriggerIntent(context, true));
-        alarmManager.setRepeating(AlarmManager.RTC_WAKEUP, getNextTimeMillis(preferences.getScheduleEnd()), AlarmManager.INTERVAL_DAY, getTriggerIntent(context, false));
+    /**
+     * Schedules both next Night and next Day transition alarms without redundantly re-applying
+     * wallpapers that are already active.
+     */
+    public static void scheduleAlarms(Context context) {
+        Context appContext = context.getApplicationContext();
+        AlarmManager alarmManager = (AlarmManager) appContext.getSystemService(Context.ALARM_SERVICE);
+        if (alarmManager == null) return;
 
-        //TODO fix activity reload loop
-        new WallpaperUtil(context).loadWallpapers(isNowDark(preferences));
+        Preferences preferences = new Preferences(appContext);
+        long now = System.currentTimeMillis();
+        long nextNight = getNextTimeMillis(now, preferences.getScheduleStart());
+        long nextDay = getNextTimeMillis(now, preferences.getScheduleEnd());
+
+        scheduleSingleAlarm(alarmManager, nextNight, getTriggerIntent(appContext, true));
+        scheduleSingleAlarm(alarmManager, nextDay, getTriggerIntent(appContext, false));
+    }
+
+    private static void scheduleSingleAlarm(AlarmManager alarmManager, long triggerAtMillis, PendingIntent pendingIntent) {
+        boolean canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms();
+        try {
+            if (canExact) {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent);
+            } else {
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent);
+            }
+        } catch (SecurityException e) {
+            Log.w(TAG, "Exact alarm permission unavailable; falling back to inexact idle-allowed alarm", e);
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent);
+        }
     }
 
     public static void stop(Context context) {
-        AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-        alarmManager.cancel(getTriggerIntent(context, true));
-        alarmManager.cancel(getTriggerIntent(context, false));
+        Context appContext = context.getApplicationContext();
+        AlarmManager alarmManager = (AlarmManager) appContext.getSystemService(Context.ALARM_SERVICE);
+        if (alarmManager == null) return;
+        alarmManager.cancel(getTriggerIntent(appContext, true));
+        alarmManager.cancel(getTriggerIntent(appContext, false));
     }
 
     public static boolean isNowDark(Preferences preferences) {
         Calendar calendar = Calendar.getInstance();
         int timeOfDay = calendar.get(Calendar.HOUR_OF_DAY) * 60 + calendar.get(Calendar.MINUTE);
-        int startTime = preferences.getScheduleStart();
-        int endTime = preferences.getScheduleEnd();
-        return (timeOfDay < endTime && startTime < timeOfDay) || (endTime < startTime && (startTime < timeOfDay || timeOfDay < endTime));
+        return isTimeInDarkRange(timeOfDay, preferences.getScheduleStart(), preferences.getScheduleEnd());
     }
 
-    private static long getNextTimeMillis(int time) {
+    /**
+     * Evaluates whether timeOfDay (minutes since midnight, 0..1439) falls inside the half-open
+     * dark interval [startTime, endTime). Supports both same-day and midnight-wrapping schedules.
+     */
+    public static boolean isTimeInDarkRange(int timeOfDay, int startTime, int endTime) {
+        if (startTime == endTime) {
+            return false;
+        }
+        if (startTime < endTime) {
+            return timeOfDay >= startTime && timeOfDay < endTime;
+        } else {
+            return timeOfDay >= startTime || timeOfDay < endTime;
+        }
+    }
+
+    /**
+     * Computes the next future epoch timestamp matching the given minute-of-day (0..1439).
+     */
+    public static long getNextTimeMillis(long nowMillis, int minutesOfDay) {
         Calendar calendar = Calendar.getInstance();
-        long timeNow = calendar.getTimeInMillis();
-        calendar.set(Calendar.HOUR_OF_DAY, time / 60);
-        calendar.set(Calendar.MINUTE, time % 60);
+        calendar.setTimeInMillis(nowMillis);
+        calendar.set(Calendar.HOUR_OF_DAY, minutesOfDay / 60);
+        calendar.set(Calendar.MINUTE, minutesOfDay % 60);
         calendar.set(Calendar.SECOND, 0);
         calendar.set(Calendar.MILLISECOND, 0);
-        if (calendar.getTimeInMillis() - timeNow <= 0) calendar.add(Calendar.DATE, 1);
+        if (calendar.getTimeInMillis() <= nowMillis) {
+            calendar.add(Calendar.DATE, 1);
+        }
         return calendar.getTimeInMillis();
     }
 
     private static PendingIntent getTriggerIntent(Context context, boolean night) {
         Intent intent = new Intent(context, TimeTrigger.class);
-        intent.setAction(night ? TimeTrigger.ACTION_SET_NIGHT : TimeTrigger.ACTION_SET_DAY);
-        return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE);
+        intent.setAction(night ? ACTION_SET_NIGHT : ACTION_SET_DAY);
+        int requestCode = night ? REQUEST_CODE_NIGHT : REQUEST_CODE_DAY;
+        return PendingIntent.getBroadcast(
+                context,
+                requestCode,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
     }
 }
