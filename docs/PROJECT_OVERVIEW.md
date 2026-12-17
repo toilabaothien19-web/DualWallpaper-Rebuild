@@ -8,7 +8,7 @@
 | **Upstream Repository** | `https://github.com/Yanndroid/DualWallpaper` |
 | **Fork Repository** | `https://github.com/toilabaothien19-web/DualWallpaper` |
 | **Baseline Commit** | `a34bcecfcd600d685dee6ed77fc281d4c28824e9` (`v2.0.2`, 2024-04-24) |
-| **Development Branch** | `reborn` (preserving `master` cleanly at `a34bcec`) |
+| **Development Branch** | `rebuild` (preserving `master` cleanly at `a34bcec`) |
 | **Application ID** | `de.dlyt.yanndroid.dualwallpaper` (debug suffix `.debug`) |
 | **Language** | Java (preserved — no Kotlin/Compose rewrite) |
 | **UI System** | Samsung One UI (`io.github.oneuiproject:design` + `io.github.oneuiproject.sesl:*`) |
