@@ -39,7 +39,7 @@ public class DualWallpaperTileService extends TileService {
         boolean nextEnabled = !prefs.isEnabled();
         prefs.setEnabled(nextEnabled);
         if (nextEnabled) {
-            TriggerUtil.ensureTriggersSynced(this);
+            TriggerUtil.syncSchedulesOnly(this);
             TriggerUtil.applyNow(this, "tile");
         } else {
             TriggerUtil.stopAll(this);

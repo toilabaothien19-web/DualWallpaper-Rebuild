@@ -538,7 +538,7 @@ public class Preferences {
      */
     public boolean getEffectiveNightMode(Context context) {
         boolean triggerDark = changeWithTheme()
-                ? ThemeTrigger.isNowDark(context.getResources().getConfiguration())
+                ? ThemeTrigger.isNowDark(context)
                 : TimeTrigger.isNowDark(this);
         return resolveEffectiveNightMode(
                 getManualModeOverride(),

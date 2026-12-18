@@ -128,6 +128,38 @@ public class WallpaperUtil {
         return liveWallpaperActive && isThemeMode && !staticOnlyMode;
     }
 
+    /**
+     * Pure JVM-testable helper determining whether DualWallpaperService needs a refresh for Home.
+     * Prevents redundant redraws and Diagnostics timestamp overwrites on startup when Home already
+     * displays the exact target mode and wallpaper file stamp.
+     */
+    public static boolean shouldRefreshLiveHome(boolean force,
+                                                boolean pendingApply,
+                                                boolean homeAlreadyApplied,
+                                                int lastAppliedNightMode,
+                                                boolean targetDarkMode) {
+        if (force || pendingApply) {
+            return true;
+        }
+        if (lastAppliedNightMode < 0 || (lastAppliedNightMode == 1) != targetDarkMode) {
+            return true;
+        }
+        return !homeAlreadyApplied;
+    }
+
+    /**
+     * Pure JVM-testable helper determining whether an automatic apply call is a pure no-op
+     * (neither Home nor Lock needs an update), preventing bogus Wait-for-Screen-Off queuing
+     * and Diagnostics overwrites when merely opening MainActivity.
+     */
+    public static boolean shouldSkipNoOpAutoApply(boolean force,
+                                                  boolean forceManual,
+                                                  boolean pendingApply,
+                                                  boolean homeNeedsApply,
+                                                  boolean lockNeedsApply) {
+        return !force && !forceManual && !pendingApply && !homeNeedsApply && !lockNeedsApply;
+    }
+
     public static final String[] ALL_BACKUP_WALLPAPER_FILENAMES = new String[]{
             "wallpaper_home_light",
             "wallpaper_home_dark",
@@ -182,6 +214,58 @@ public class WallpaperUtil {
                     return;
                 }
 
+                boolean homeEnabled = prefs.isApplyHomeEnabled();
+                boolean lockEnabled = prefs.isApplyLockEnabled();
+                boolean pendingApply = prefs.isPendingApply();
+                int lastAppliedNightMode = prefs.getLastAppliedNightMode();
+
+                if (!homeEnabled && !lockEnabled) {
+                    if (force || forceManual || lastAppliedNightMode < 0
+                            || (lastAppliedNightMode == 1) != darkMode) {
+                        prefs.recordApplyEvent(source, Preferences.STATUS_SKIPPED, "screens_disabled");
+                    }
+                    return;
+                }
+
+                boolean useLiveHome = shouldUseLiveServiceForHome(
+                        ThemeTrigger.isWallpaperServiceActive(mContext),
+                        prefs.changeWithTheme(),
+                        prefs.isStaticOnlyMode());
+
+                WallpaperType homeType = darkMode ? WallpaperType.HOME_DARK : WallpaperType.HOME_LIGHT;
+                WallpaperType lockType = darkMode ? WallpaperType.LOCK_DARK : WallpaperType.LOCK_LIGHT;
+                File homeFile = getWallpaperFile(homeType);
+                File lockFile = getWallpaperFile(lockType);
+                boolean homeFileReady = homeFile.exists() && homeFile.isFile() && homeFile.length() > 0;
+                boolean lockFileReady = lockFile.exists() && lockFile.isFile() && lockFile.length() > 0;
+                long homeStamp = homeFileReady ? homeFile.lastModified() : 0L;
+                long lockStamp = lockFileReady ? lockFile.lastModified() : 0L;
+
+                boolean homeNeedsApply = false;
+                if (shouldApplySlot(true, homeEnabled, lockEnabled)) {
+                    if (useLiveHome) {
+                        homeNeedsApply = shouldRefreshLiveHome(
+                                force,
+                                pendingApply,
+                                prefs.isAlreadyApplied(homeType, darkMode, homeStamp),
+                                lastAppliedNightMode,
+                                darkMode);
+                    } else if (homeFileReady) {
+                        homeNeedsApply = force || pendingApply
+                                || !prefs.isAlreadyApplied(homeType, darkMode, homeStamp);
+                    }
+                }
+
+                boolean lockNeedsApply = false;
+                if (shouldApplySlot(false, homeEnabled, lockEnabled) && lockFileReady) {
+                    lockNeedsApply = force || pendingApply
+                            || !prefs.isAlreadyApplied(lockType, darkMode, lockStamp);
+                }
+
+                if (shouldSkipNoOpAutoApply(force, forceManual, pendingApply, homeNeedsApply, lockNeedsApply)) {
+                    return;
+                }
+
                 if (shouldDeferForScreenOff(prefs.isWaitForScreenOff(),
                         DeviceUtil.isDeviceInteractive(mContext), forceManual)) {
                     ScreenOffQueue.enqueue(mContext, darkMode, source);
@@ -190,47 +274,37 @@ public class WallpaperUtil {
 
                 ScreenOffQueue.cancel(mContext);
 
-                boolean homeEnabled = prefs.isApplyHomeEnabled();
-                boolean lockEnabled = prefs.isApplyLockEnabled();
-                if (!homeEnabled && !lockEnabled) {
-                    prefs.recordApplyEvent(source, Preferences.STATUS_SKIPPED, "screens_disabled");
-                    return;
-                }
-
-                boolean useLiveHome = shouldUseLiveServiceForHome(
-                        ThemeTrigger.isWallpaperServiceActive(mContext),
-                        prefs.changeWithTheme(),
-                        prefs.isStaticOnlyMode());
                 boolean anyApplied = false;
                 String lastError = null;
 
                 if (useLiveHome) {
-                    if (shouldApplySlot(true, homeEnabled, lockEnabled)) {
+                    if (homeNeedsApply) {
                         boolean refreshed = DualWallpaperService.requestRefresh(mContext);
                         if (refreshed) {
+                            prefs.markApplied(homeType, darkMode, homeStamp);
                             anyApplied = true;
                         } else {
                             // No active Engine received the signal; apply static Home wallpaper so it is never stale.
-                            WallpaperType homeType = darkMode ? WallpaperType.HOME_DARK : WallpaperType.HOME_LIGHT;
                             ApplyResult homeRes = applyStaticWallpaperIfNeeded(homeType, darkMode, force);
                             if (homeRes.applied) anyApplied = true;
                             if (homeRes.error != null) lastError = homeRes.error;
                         }
                     }
-                    if (shouldApplySlot(false, homeEnabled, lockEnabled)) {
-                        WallpaperType lockType = darkMode ? WallpaperType.LOCK_DARK : WallpaperType.LOCK_LIGHT;
+                    if (lockNeedsApply) {
                         ApplyResult lockRes = applyStaticWallpaperIfNeeded(lockType, darkMode, force);
                         if (lockRes.applied) anyApplied = true;
                         if (lockRes.error != null) lastError = lockRes.error;
                     }
                 } else {
-                    for (WallpaperType wallpaperType : WallpaperType.values()) {
-                        if (wallpaperType.light != darkMode
-                                && shouldApplySlot(wallpaperType.home, homeEnabled, lockEnabled)) {
-                            ApplyResult res = applyStaticWallpaperIfNeeded(wallpaperType, darkMode, force);
-                            if (res.applied) anyApplied = true;
-                            if (res.error != null) lastError = res.error;
-                        }
+                    if (homeNeedsApply) {
+                        ApplyResult homeRes = applyStaticWallpaperIfNeeded(homeType, darkMode, force);
+                        if (homeRes.applied) anyApplied = true;
+                        if (homeRes.error != null) lastError = homeRes.error;
+                    }
+                    if (lockNeedsApply) {
+                        ApplyResult lockRes = applyStaticWallpaperIfNeeded(lockType, darkMode, force);
+                        if (lockRes.applied) anyApplied = true;
+                        if (lockRes.error != null) lastError = lockRes.error;
                     }
                 }
 
@@ -665,6 +739,9 @@ public class WallpaperUtil {
                     preferences.changeWithTheme(),
                     preferences.isStaticOnlyMode());
             if (useLiveHome && DualWallpaperService.requestRefresh(mContext)) {
+                File savedFile = getWallpaperFile(type);
+                long stamp = (savedFile.exists() && savedFile.isFile()) ? savedFile.lastModified() : 0L;
+                preferences.markApplied(type, isNowDark, stamp);
                 preferences.setLastAppliedNightMode(isNowDark);
                 preferences.recordApplyEvent("wallpaper_edit", Preferences.STATUS_SUCCESS, isNowDark ? "dark" : "light");
             } else {

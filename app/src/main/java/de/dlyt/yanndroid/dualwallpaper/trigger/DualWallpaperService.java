@@ -16,6 +16,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.service.wallpaper.WallpaperService;
 import android.util.Log;
 import android.view.Surface;
@@ -46,6 +47,9 @@ import de.dlyt.yanndroid.dualwallpaper.utils.WallpaperUtil.WallpaperType;
  * - Strictly event-driven drawing: 0 FPS and 0 CPU when idle. Draws a single sharp CENTER_CROP
  *   frame on surface creation, resize, redraw requests, visibility changes, preview, theme shifts,
  *   power-save shifts, and explicit user updates.
+ * - Immediately reconciles OS Night Mode across onConfigurationChanged, ACTION_CONFIGURATION_CHANGED,
+ *   ACTION_SCREEN_ON, and Engine.onVisibilityChanged(true) so scheduled Dark Mode transitions
+ *   (e.g. Samsung One UI 6:00 AM switch after overnight Doze) apply without delay.
  * - Immediately updates WallpaperColors and notifies the system so Samsung One UI Color Palette
  *   (Material You) extracts colors from the active Home wallpaper rather than any app icon.
  * - Preserves independent Home & Lock profiles: renders HOME_LIGHT / HOME_DARK directly on the
@@ -57,13 +61,78 @@ public class DualWallpaperService extends WallpaperService {
     private static final String ACTION_INTERNAL_REFRESH =
             "de.dlyt.yanndroid.dualwallpaper.action.INTERNAL_REFRESH_HOME";
     private static final String EXTRA_FORCE_RELOAD = "extra_force_reload";
-    private static final long CONFIG_DEBOUNCE_MS = 300L;
+    private static final long INFLIGHT_COALESCE_MS = 1500L;
 
     private static final int FALLBACK_LIGHT_COLOR = Color.parseColor("#F5F6F8");
     private static final int FALLBACK_DARK_COLOR = Color.parseColor("#121212");
 
     private static final Set<DualWallpaperEngine> ACTIVE_ENGINES = new CopyOnWriteArraySet<>();
     private static volatile WeakReference<DualWallpaperService> sRunningInstance = new WeakReference<>(null);
+
+    /**
+     * Pure JVM-testable result of reconciling current OS Night Mode against persisted state.
+     */
+    public static final class ReconcileDecision {
+        public final boolean shouldApply;
+        public final boolean clearManualOverride;
+        public final boolean targetDark;
+
+        public ReconcileDecision(boolean shouldApply, boolean clearManualOverride, boolean targetDark) {
+            this.shouldApply = shouldApply;
+            this.clearManualOverride = clearManualOverride;
+            this.targetDark = targetDark;
+        }
+    }
+
+    /**
+     * Pure JVM-testable reconciliation logic determining whether a Device Theme check
+     * (from onConfigurationChanged, ACTION_CONFIGURATION_CHANGED, ACTION_SCREEN_ON, or
+     * Engine.onVisibilityChanged) must trigger an immediate wallpaper switch.
+     *
+     * Guarantees:
+     * - Returns shouldApply=false when service is disabled, paused, or not in Device Theme mode.
+     * - Respects Wait-for-Screen-Off while a transition is already pending (never applies early).
+     * - Preserves manual_mode_override until OS Night Mode genuinely changes from lastObservedSystemNight.
+     * - Returns shouldApply=false when effectiveDark already matches lastAppliedNightMode (zero loops
+     *   and zero redundant Diagnostics timestamp writes on repeated screen wakes).
+     */
+    public static ReconcileDecision evaluateThemeReconcile(boolean serviceEnabled,
+                                                           boolean automationPaused,
+                                                           boolean changeWithTheme,
+                                                           boolean waitForScreenOff,
+                                                           boolean pendingApply,
+                                                           boolean currentSystemDark,
+                                                           int lastObservedSystemNight,
+                                                           @Nullable Preferences.ManualModeOverride manualOverride,
+                                                           boolean powerSaveDarkEnabled,
+                                                           boolean isPowerSaveActive,
+                                                           int lastAppliedNightMode) {
+        if (!serviceEnabled || automationPaused || !changeWithTheme) {
+            return new ReconcileDecision(false, false, currentSystemDark);
+        }
+        if (waitForScreenOff && pendingApply) {
+            boolean held = Preferences.resolveDisplayedNightMode(
+                    currentSystemDark, true, true, lastAppliedNightMode, false);
+            return new ReconcileDecision(false, false, held);
+        }
+
+        boolean systemNightChanged = Preferences.shouldClearManualOverrideOnSystemNight(
+                lastObservedSystemNight, currentSystemDark);
+        Preferences.ManualModeOverride effectiveOverride = systemNightChanged
+                ? Preferences.ManualModeOverride.NONE
+                : (manualOverride != null ? manualOverride : Preferences.ManualModeOverride.NONE);
+
+        boolean effectiveDark = Preferences.resolveEffectiveNightMode(
+                effectiveOverride,
+                currentSystemDark,
+                powerSaveDarkEnabled,
+                isPowerSaveActive,
+                false);
+
+        boolean appliedDiffers = (lastAppliedNightMode < 0)
+                || ((lastAppliedNightMode == 1) != effectiveDark);
+        return new ReconcileDecision(appliedDiffers, systemNightChanged, effectiveDark);
+    }
 
     private final Handler mMainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService mRenderExecutor = Executors.newSingleThreadExecutor(r -> {
@@ -74,9 +143,9 @@ public class DualWallpaperService extends WallpaperService {
 
     private Preferences mPreferences;
     private WallpaperUtil mWallpaperUtil;
-    private boolean mLastAppliedDark;
-    private boolean mPendingDark;
     private boolean mLastPowerSaveActive;
+    private Boolean mDispatchedTargetDark = null;
+    private long mDispatchedAtMs = 0L;
 
     private final BroadcastReceiver mInternalRefreshReceiver = new BroadcastReceiver() {
         @Override
@@ -84,6 +153,7 @@ public class DualWallpaperService extends WallpaperService {
             if (intent == null || !ACTION_INTERNAL_REFRESH.equals(intent.getAction())) {
                 return;
             }
+            mDispatchedTargetDark = null;
             boolean force = intent.getBooleanExtra(EXTRA_FORCE_RELOAD, true);
             refreshAllEngines(force, true);
         }
@@ -108,6 +178,7 @@ public class DualWallpaperService extends WallpaperService {
             }
             // Genuine Battery Saver toggle clears any stale manual override and routes through auto path.
             mPreferences.clearManualModeOverride(ThemeTrigger.isNowDark(DualWallpaperService.this));
+            mDispatchedTargetDark = null;
             if (mWallpaperUtil != null) {
                 boolean effectiveDark = mPreferences.getEffectiveNightMode(DualWallpaperService.this);
                 mWallpaperUtil.applyWallpapersAsync(effectiveDark, false, "power_save", false, null);
@@ -116,19 +187,20 @@ public class DualWallpaperService extends WallpaperService {
     };
     private boolean mPowerSaveReceiverRegistered = false;
 
-    private final Runnable mApplyThemeChangeRunnable = () -> {
-        if (mPendingDark == mLastAppliedDark) {
-            return;
-        }
-        mLastAppliedDark = mPendingDark;
-        if (mPreferences == null || !mPreferences.isEnabled() || !mPreferences.changeWithTheme()) {
-            return;
-        }
-        if (mWallpaperUtil != null) {
-            boolean effectiveDark = mPreferences.getEffectiveNightMode(this);
-            mWallpaperUtil.applyWallpapersAsync(effectiveDark, false, "theme", false, null);
+    private final BroadcastReceiver mThemeWakeReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (intent == null) {
+                return;
+            }
+            String action = intent.getAction();
+            if (Intent.ACTION_CONFIGURATION_CHANGED.equals(action)
+                    || Intent.ACTION_SCREEN_ON.equals(action)) {
+                reconcileThemeIfNeeded("theme", null);
+            }
         }
     };
+    private boolean mThemeWakeReceiverRegistered = false;
 
     /**
      * Immediately refreshes all live Engine surfaces (even while MainActivity is in the foreground)
@@ -140,6 +212,7 @@ public class DualWallpaperService extends WallpaperService {
         boolean signaled = false;
         DualWallpaperService service = sRunningInstance.get();
         if (service != null) {
+            service.mDispatchedTargetDark = null;
             service.refreshAllEngines(true, true);
             signaled = !ACTIVE_ENGINES.isEmpty();
         } else if (!ACTIVE_ENGINES.isEmpty()) {
@@ -171,11 +244,8 @@ public class DualWallpaperService extends WallpaperService {
         sRunningInstance = new WeakReference<>(this);
         mPreferences = new Preferences(this);
         mWallpaperUtil = new WallpaperUtil(this);
-        boolean currentSystemNight = ThemeTrigger.isNowDark(getResources().getConfiguration());
-        mPreferences.onSystemNightModeObserved(currentSystemNight);
-        mLastAppliedDark = currentSystemNight;
-        mPendingDark = currentSystemNight;
         mLastPowerSaveActive = DeviceUtil.isPowerSaveMode(this);
+        mDispatchedTargetDark = null;
 
         if (!mReceiverRegistered) {
             IntentFilter filter = new IntentFilter(ACTION_INTERNAL_REFRESH);
@@ -205,10 +275,27 @@ public class DualWallpaperService extends WallpaperService {
             }
         }
 
-        // Recover any pending screen-off transition across service restarts, or sync Lock Screen if none pending.
+        if (!mThemeWakeReceiverRegistered) {
+            IntentFilter themeWakeFilter = new IntentFilter();
+            themeWakeFilter.addAction(Intent.ACTION_CONFIGURATION_CHANGED);
+            themeWakeFilter.addAction(Intent.ACTION_SCREEN_ON);
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    registerReceiver(mThemeWakeReceiver, themeWakeFilter, Context.RECEIVER_NOT_EXPORTED);
+                } else {
+                    registerReceiver(mThemeWakeReceiver, themeWakeFilter);
+                }
+                mThemeWakeReceiverRegistered = true;
+            } catch (RuntimeException e) {
+                Log.w(TAG, "Unable to register theme/screen-on receiver", e);
+            }
+        }
+
+        // Recover any pending screen-off transition across service restarts, or reconcile theme + Lock Screen.
         if (mPreferences.isPendingApply()) {
             ScreenOffQueue.recoverIfPending(this);
-        } else if (mPreferences.isEnabled() && !mPreferences.isAutomationPaused() && mPreferences.isApplyLockEnabled()) {
+        } else if (mPreferences.isEnabled() && !mPreferences.isAutomationPaused()
+                && mPreferences.isApplyLockEnabled()) {
             boolean effectiveDark = mPreferences.getEffectiveNightMode(this);
             mWallpaperUtil.applyLockWallpaperAsync(effectiveDark, false, "theme", false, null);
         }
@@ -216,7 +303,7 @@ public class DualWallpaperService extends WallpaperService {
 
     @Override
     public void onDestroy() {
-        mMainHandler.removeCallbacks(mApplyThemeChangeRunnable);
+        mDispatchedTargetDark = null;
         if (mReceiverRegistered) {
             try {
                 unregisterReceiver(mInternalRefreshReceiver);
@@ -230,6 +317,13 @@ public class DualWallpaperService extends WallpaperService {
             } catch (IllegalArgumentException ignored) {
             }
             mPowerSaveReceiverRegistered = false;
+        }
+        if (mThemeWakeReceiverRegistered) {
+            try {
+                unregisterReceiver(mThemeWakeReceiver);
+            } catch (IllegalArgumentException ignored) {
+            }
+            mThemeWakeReceiverRegistered = false;
         }
         ACTIVE_ENGINES.clear();
         sRunningInstance.clear();
@@ -245,17 +339,58 @@ public class DualWallpaperService extends WallpaperService {
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
-        boolean newSystemDark = ThemeTrigger.isNowDark(newConfig);
-        mPendingDark = newSystemDark;
-        mMainHandler.removeCallbacks(mApplyThemeChangeRunnable);
+        reconcileThemeIfNeeded("theme", newConfig);
+    }
 
-        // Only clear manual_mode_override when OS Night Mode genuinely changed from last observed state
-        // (ignores rotation, fold/unfold, or Material You config events with unchanged uiMode).
-        boolean persistedChanged = mPreferences != null && mPreferences.onSystemNightModeObserved(newSystemDark);
-        if (!persistedChanged && newSystemDark == mLastAppliedDark) {
-            return;
+    /**
+     * Immediately compares the current OS Night Mode (ApplicationContext configuration + UiModeManager)
+     * against persisted last_observed_system_night_mode / last_applied_night_mode, applying Home + Lock
+     * wallpapers ONLY when a genuine change is detected.
+     *
+     * @return true if a wallpaper apply was dispatched.
+     */
+    private boolean reconcileThemeIfNeeded(String source, @Nullable Configuration configOverride) {
+        if (mPreferences == null || mWallpaperUtil == null) {
+            return false;
         }
-        mMainHandler.postDelayed(mApplyThemeChangeRunnable, CONFIG_DEBOUNCE_MS);
+        boolean currentSystemDark = ThemeTrigger.isNowDark(this, configOverride);
+        boolean isPowerSave = DeviceUtil.isPowerSaveMode(this);
+        int lastObserved = mPreferences.getLastObservedSystemNightMode();
+        int lastApplied = mPreferences.getLastAppliedNightMode();
+
+        ReconcileDecision decision = evaluateThemeReconcile(
+                mPreferences.isEnabled(),
+                mPreferences.isAutomationPaused(),
+                mPreferences.changeWithTheme(),
+                mPreferences.isWaitForScreenOff(),
+                mPreferences.isPendingApply(),
+                currentSystemDark,
+                lastObserved,
+                mPreferences.getManualModeOverride(),
+                mPreferences.isPowerSaveDarkMode(),
+                isPowerSave,
+                lastApplied
+        );
+
+        if (decision.clearManualOverride || lastObserved < 0) {
+            mPreferences.onSystemNightModeObserved(currentSystemDark);
+        }
+
+        if (!decision.shouldApply) {
+            return false;
+        }
+
+        long now = SystemClock.elapsedRealtime();
+        if (mDispatchedTargetDark != null
+                && mDispatchedTargetDark == decision.targetDark
+                && (now - mDispatchedAtMs) < INFLIGHT_COALESCE_MS) {
+            return false;
+        }
+        mDispatchedTargetDark = decision.targetDark;
+        mDispatchedAtMs = now;
+
+        mWallpaperUtil.applyWallpapersAsync(decision.targetDark, false, source, false, null);
+        return true;
     }
 
     @Override
@@ -278,7 +413,7 @@ public class DualWallpaperService extends WallpaperService {
         if (mPreferences != null) {
             return mPreferences.getEffectiveNightMode(this);
         }
-        return ThemeTrigger.isNowDark(getResources().getConfiguration());
+        return ThemeTrigger.isNowDark(this);
     }
 
     @Nullable
@@ -342,8 +477,11 @@ public class DualWallpaperService extends WallpaperService {
             if (frame != null && frame.width() > 0 && frame.height() > 0) {
                 updateSurfaceMetrics(frame.width(), frame.height());
             }
-            // Always paint the initial frame immediately (both live & preview) so the surface is never stale.
-            requestDraw(true, true);
+            boolean triggered = !isPreview() && reconcileThemeIfNeeded("theme", null);
+            if (!triggered) {
+                // Always paint the initial frame immediately (both live & preview) so the surface is never stale.
+                requestDraw(true, true);
+            }
         }
 
         @Override
@@ -393,7 +531,8 @@ public class DualWallpaperService extends WallpaperService {
             super.onVisibilityChanged(visible);
             mVisible = visible;
             if (visible) {
-                if (mNeedsRedraw || hasActiveWallpaperChanged()) {
+                boolean triggered = !isPreview() && reconcileThemeIfNeeded("theme", null);
+                if (!triggered && (mNeedsRedraw || hasActiveWallpaperChanged())) {
                     requestDraw(false, true);
                 }
             }
@@ -648,7 +787,8 @@ public class DualWallpaperService extends WallpaperService {
                     }
                     mNeedsRedraw = false;
                     if (!isPreview() && mPreferences != null
-                            && !(mPreferences.isPendingApply() && mPreferences.isWaitForScreenOff())) {
+                            && !(mPreferences.isPendingApply() && mPreferences.isWaitForScreenOff())
+                            && mPreferences.getLastAppliedNightMode() < 0) {
                         mPreferences.setLastAppliedNightMode(isDark);
                     }
                 }

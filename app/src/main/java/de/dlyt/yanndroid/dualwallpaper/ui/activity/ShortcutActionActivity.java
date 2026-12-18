@@ -99,7 +99,7 @@ public class ShortcutActionActivity extends Activity {
                 prefs.setEnabled(nextEnabled);
                 DualWallpaperTileService.requestUpdate(appContext);
                 if (nextEnabled) {
-                    TriggerUtil.ensureTriggersSynced(appContext);
+                    TriggerUtil.syncSchedulesOnly(appContext);
                     armSafetyTimeout(appContext, R.string.shortcut_toast_automation_on);
                     TriggerUtil.applyNow(appContext, "routine",
                             () -> completeWithToast(appContext, R.string.shortcut_toast_automation_on));

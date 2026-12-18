@@ -207,13 +207,11 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
                 boolean enabled = Boolean.TRUE.equals(newValue);
                 mPreferences.setEnabled(enabled);
                 if (enabled) {
-                    if (mPreferences.changeWithTheme()) {
-                        TriggerUtil.startThemeTrigger(mContext);
-                        if (!mPreferences.isStaticOnlyMode() && !TriggerUtil.isLiveWallpaperActive(mContext)) {
-                            promptActivateLiveWallpaper();
-                        }
-                    } else {
-                        TriggerUtil.startTimeTrigger(mContext);
+                    TriggerUtil.syncSchedulesOnly(mContext);
+                    if (mPreferences.changeWithTheme()
+                            && !mPreferences.isStaticOnlyMode()
+                            && !TriggerUtil.isLiveWallpaperActive(mContext)) {
+                        promptActivateLiveWallpaper();
                     }
                     // Manual re-enable applies immediately and cancels any stale pending screen-off queue.
                     TriggerUtil.applyNow(mContext, "manual");

@@ -66,4 +66,37 @@ public class WallpaperUtilTest {
         assertFalse(WallpaperUtil.shouldUseLiveServiceForHome(false, true));
         assertFalse(WallpaperUtil.shouldUseLiveServiceForHome(false, false));
     }
+
+    @Test
+    public void shouldRefreshLiveHome_skipsRedundantRefreshWhenAlreadySynced() {
+        // Opening MainActivity while Home already shows Light (0) with matching file stamp -> NO refresh
+        assertFalse(WallpaperUtil.shouldRefreshLiveHome(false, false, true, 0, false));
+        // Opening MainActivity while Home already shows Dark (1) with matching file stamp -> NO refresh
+        assertFalse(WallpaperUtil.shouldRefreshLiveHome(false, false, true, 1, true));
+
+        // Theme flipped Dark (1) -> Light (false) -> MUST refresh
+        assertTrue(WallpaperUtil.shouldRefreshLiveHome(false, false, true, 1, false));
+        // File timestamp changed (homeAlreadyApplied=false) -> MUST refresh
+        assertTrue(WallpaperUtil.shouldRefreshLiveHome(false, false, false, 0, false));
+        // Unknown lastApplied (-1) -> MUST refresh
+        assertTrue(WallpaperUtil.shouldRefreshLiveHome(false, false, true, -1, false));
+        // Explicit force or pendingApply -> MUST refresh
+        assertTrue(WallpaperUtil.shouldRefreshLiveHome(true, false, true, 0, false));
+        assertTrue(WallpaperUtil.shouldRefreshLiveHome(false, true, true, 0, false));
+    }
+
+    @Test
+    public void shouldSkipNoOpAutoApply_onlySkipsNonForcedUnchangedSync() {
+        // Unchanged automatic sync (e.g. MainActivity.onCreate) -> skip completely (no ScreenOffQueue, no Diagnostics)
+        assertTrue(WallpaperUtil.shouldSkipNoOpAutoApply(false, false, false, false, false));
+
+        // If either Home or Lock needs update -> proceed
+        assertFalse(WallpaperUtil.shouldSkipNoOpAutoApply(false, false, false, true, false));
+        assertFalse(WallpaperUtil.shouldSkipNoOpAutoApply(false, false, false, false, true));
+
+        // Explicit manual / forced / pending apply -> never skipped
+        assertFalse(WallpaperUtil.shouldSkipNoOpAutoApply(true, false, false, false, false));
+        assertFalse(WallpaperUtil.shouldSkipNoOpAutoApply(false, true, false, false, false));
+        assertFalse(WallpaperUtil.shouldSkipNoOpAutoApply(false, false, true, false, false));
+    }
 }

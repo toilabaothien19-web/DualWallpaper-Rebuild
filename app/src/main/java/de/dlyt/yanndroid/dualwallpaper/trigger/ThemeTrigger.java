@@ -1,5 +1,6 @@
 package de.dlyt.yanndroid.dualwallpaper.trigger;
 
+import android.app.UiModeManager;
 import android.app.WallpaperInfo;
 import android.app.WallpaperManager;
 import android.content.ComponentName;
@@ -7,7 +8,10 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
 
+import androidx.annotation.Nullable;
+
 import de.dlyt.yanndroid.dualwallpaper.Preferences;
+import de.dlyt.yanndroid.dualwallpaper.utils.DeviceUtil;
 import de.dlyt.yanndroid.dualwallpaper.utils.WallpaperUtil;
 
 /**
@@ -57,8 +61,54 @@ public class ThemeTrigger {
         return new Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER);
     }
 
+    /**
+     * Pure JVM-testable helper resolving OS Night Mode from Configuration.uiMode and
+     * UiModeManager.getNightMode().
+     *
+     * Rules:
+     * - UiModeManager.MODE_NIGHT_YES forces Dark Mode system-wide immediately.
+     * - UiModeManager.MODE_NIGHT_NO forces Light Mode system-wide UNLESS Battery Saver is active
+     *   (on Android/One UI, Battery Saver can force UI_MODE_NIGHT_YES while getNightMode() stays NO).
+     * - Scheduled modes (MODE_NIGHT_AUTO / MODE_NIGHT_CUSTOM) and unknown values fall back to
+     *   Configuration.uiMode & UI_MODE_NIGHT_MASK.
+     */
+    public static boolean resolveSystemNightMode(int configUiMode,
+                                                 int uiModeManagerNightMode,
+                                                 boolean isPowerSaveActive) {
+        if (uiModeManagerNightMode == UiModeManager.MODE_NIGHT_YES) {
+            return true;
+        }
+        if (uiModeManagerNightMode == UiModeManager.MODE_NIGHT_NO && !isPowerSaveActive) {
+            return false;
+        }
+        return (configUiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    }
+
     public static boolean isNowDark(Context context) {
-        return isNowDark(context.getResources().getConfiguration());
+        return isNowDark(context, null);
+    }
+
+    public static boolean isNowDark(Context context, @Nullable Configuration configOverride) {
+        if (context == null) {
+            return isNowDark(configOverride);
+        }
+        Context appContext = context.getApplicationContext();
+        Configuration config = configOverride != null
+                ? configOverride
+                : appContext.getResources().getConfiguration();
+        int configUiMode = config != null ? config.uiMode : Configuration.UI_MODE_NIGHT_UNDEFINED;
+
+        int managerNightMode = -1;
+        try {
+            UiModeManager uiModeManager = (UiModeManager) appContext.getSystemService(Context.UI_MODE_SERVICE);
+            if (uiModeManager != null) {
+                managerNightMode = uiModeManager.getNightMode();
+            }
+        } catch (RuntimeException ignored) {
+        }
+
+        boolean isPowerSave = DeviceUtil.isPowerSaveMode(appContext);
+        return resolveSystemNightMode(configUiMode, managerNightMode, isPowerSave);
     }
 
     public static boolean isNowDark(Configuration configuration) {

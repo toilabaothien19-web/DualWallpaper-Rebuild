@@ -108,6 +108,25 @@ public class TriggerUtil {
         DualWallpaperTileService.requestUpdate(appContext);
     }
 
+    /**
+     * Synchronizes scheduled alarms (or cancels them in Device Theme mode) without queuing an extra
+     * automatic apply, intended to precede an immediate manual applyNow() call.
+     */
+    public static void syncSchedulesOnly(Context context) {
+        Context appContext = context.getApplicationContext();
+        Preferences preferences = new Preferences(appContext);
+        if (!preferences.isEnabled()) {
+            stopAll(appContext);
+            return;
+        }
+        if (preferences.changeWithTheme()) {
+            stopTimeTrigger(appContext);
+        } else {
+            TimeTrigger.scheduleAlarms(appContext);
+        }
+        DualWallpaperTileService.requestUpdate(appContext);
+    }
+
     public static boolean isLiveWallpaperActive(Context context) {
         return ThemeTrigger.isWallpaperServiceActive(context);
     }
