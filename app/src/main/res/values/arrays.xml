@@ -3,10 +3,12 @@
     <string-array name="service_mode_entries">
         <item>@string/preference_trigger_theme</item>
         <item>@string/preference_trigger_time</item>
+        <item>@string/preference_trigger_sun</item>
     </string-array>
     <string-array name="service_mode_values">
         <item>0</item>
         <item>1</item>
+        <item>2</item>
     </string-array>
 
     <string-array name="select_dialog_actions">

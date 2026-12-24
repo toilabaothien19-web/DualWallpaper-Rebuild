@@ -1,0 +1,75 @@
+name: Build DualWallpaper Rebuild APKs
+
+on:
+  push:
+    branches:
+      - rebuild
+      - master
+      - main
+  pull_request:
+    branches:
+      - master
+      - main
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      - name: Run unit tests, Lint, and build Debug & Release APKs
+        run: ./gradlew clean testDebugUnitTest lintDebug assembleDebug assembleRelease --stacktrace
+
+      - name: List generated APKs
+        run: |
+          echo "GITHUB_RUN_NUMBER=${GITHUB_RUN_NUMBER}"
+          ls -lh app/build/outputs/apk/debug/ || true
+          ls -lh app/build/outputs/apk/release/ || true
+          BUILD_TOOLS_DIR=$(ls -d "${ANDROID_HOME}/build-tools/"* 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$BUILD_TOOLS_DIR" ] && [ -x "$BUILD_TOOLS_DIR/apksigner" ]; then
+            "$BUILD_TOOLS_DIR/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk
+          fi
+          if [ -n "$BUILD_TOOLS_DIR" ] && [ -x "$BUILD_TOOLS_DIR/aapt2" ]; then
+            "$BUILD_TOOLS_DIR/aapt2" dump badging app/build/outputs/apk/debug/app-debug.apk | head -n 1
+            "$BUILD_TOOLS_DIR/aapt2" dump badging app/build/outputs/apk/release/app-release-unsigned.apk | head -n 1 || true
+          fi
+
+      - name: Upload Debug APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: DualWallpaper-Rebuild-Debug-APK
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Upload Unsigned Release APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: DualWallpaper-Rebuild-Release-Unsigned-APK
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+      - name: Upload Test & Lint Reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: DualWallpaper-Rebuild-Reports
+          path: |
+            app/build/reports/tests/
+            app/build/reports/lint-results-*.html
+            app/build/reports/lint-results-*.xml
+          if-no-files-found: warn

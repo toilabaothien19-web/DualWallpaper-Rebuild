@@ -1,90 +1,118 @@
 package de.dlyt.yanndroid.dualwallpaper.trigger;
 
-import android.app.Notification;
-import android.app.PendingIntent;
-import android.app.Service;
+import android.app.UiModeManager;
+import android.app.WallpaperInfo;
+import android.app.WallpaperManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
-import android.os.IBinder;
-import android.provider.Settings;
 
 import androidx.annotation.Nullable;
-import androidx.core.app.NotificationCompat;
 
-import de.dlyt.yanndroid.dualwallpaper.R;
+import de.dlyt.yanndroid.dualwallpaper.Preferences;
+import de.dlyt.yanndroid.dualwallpaper.utils.DeviceUtil;
 import de.dlyt.yanndroid.dualwallpaper.utils.WallpaperUtil;
 
-public class ThemeTrigger extends Service {
-
-    public static final String NOTIFICATION_CHANNEL_ID = "4000";
-
-    private WallpaperUtil mWallpaperUtil;
-    private boolean mIsDarkMode = false;
+/**
+ * Helper for Device Theme trigger detection and DualWallpaperService activation.
+ *
+ * Previously a persistent Foreground Service running in a separate :ws process;
+ * now replaced by the system-bound DualWallpaperService (WallpaperService) so
+ * DualWallpaper no longer appears in Samsung One UI Active Apps / Task Manager.
+ */
+public class ThemeTrigger {
 
     public static void start(Context context) {
-        context.startForegroundService(new Intent(context, ThemeTrigger.class));
+        Context appContext = context.getApplicationContext();
+        Preferences prefs = new Preferences(appContext);
+        if (prefs.isAutomationPaused()) {
+            return;
+        }
+        boolean effectiveDark = prefs.getEffectiveNightMode(appContext);
+        new WallpaperUtil(appContext).applyWallpapersAsync(effectiveDark, false, "theme", false, null);
     }
 
     public static void stop(Context context) {
-        context.stopService(new Intent(context, ThemeTrigger.class));
+        // No persistent Foreground Service to stop; DualWallpaperService checks Preferences.isEnabled().
     }
 
-    @Override
-    public void onCreate() {
-        mWallpaperUtil = new WallpaperUtil(this);
-        mIsDarkMode = isNowDark(getResources().getConfiguration());
-
-        mWallpaperUtil.loadWallpapers(mIsDarkMode);
+    public static boolean isWallpaperServiceActive(Context context) {
+        try {
+            WallpaperManager wm = WallpaperManager.getInstance(context.getApplicationContext());
+            if (wm == null) return false;
+            WallpaperInfo info = wm.getWallpaperInfo();
+            if (info == null) return false;
+            ComponentName expected = new ComponentName(context.getApplicationContext(), DualWallpaperService.class);
+            return expected.getPackageName().equals(info.getPackageName())
+                    && expected.getClassName().equals(info.getServiceName());
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
-    @Nullable
-    @Override
-    public IBinder onBind(Intent intent) {
-        return null;
+    public static Intent createActivateWallpaperIntent(Context context) {
+        ComponentName component = new ComponentName(context.getApplicationContext(), DualWallpaperService.class);
+        Intent intent = new Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER);
+        intent.putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, component);
+        if (intent.resolveActivity(context.getPackageManager()) != null) {
+            return intent;
+        }
+        return new Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER);
     }
 
-    @Override
-    public int onStartCommand(Intent intent, int flags, int startId) {
-        startForeground(3000, buildForegroundNotification());
-        return START_STICKY;
-    }
-
-    private Notification buildForegroundNotification() {
-        return new NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_oui_wallpaper_outline)
-                .setContentTitle(getString(R.string.notification_title))
-                .setContentText(getString(R.string.notification_description))
-                .setContentIntent(getNotificationSettingsIntent())
-                .setVisibility(NotificationCompat.VISIBILITY_SECRET)
-                .build();
-    }
-
-    private PendingIntent getNotificationSettingsIntent() {
-        return PendingIntent.getActivity(
-                ThemeTrigger.this,
-                0,
-                new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-                        .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())
-                        .putExtra(Settings.EXTRA_CHANNEL_ID, NOTIFICATION_CHANNEL_ID),
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-    }
-
-    @Override
-    public void onConfigurationChanged(Configuration newConfig) {
-        if (updateDarkMode(newConfig)) mWallpaperUtil.loadWallpapers(mIsDarkMode);
-    }
-
-    private boolean updateDarkMode(Configuration newConfig) {
-        boolean newIsDarkMode = isNowDark(newConfig);
-        if (mIsDarkMode != newIsDarkMode) {
-            mIsDarkMode = newIsDarkMode;
+    /**
+     * Pure JVM-testable helper resolving OS Night Mode from Configuration.uiMode and
+     * UiModeManager.getNightMode().
+     *
+     * Rules:
+     * - UiModeManager.MODE_NIGHT_YES forces Dark Mode system-wide immediately.
+     * - UiModeManager.MODE_NIGHT_NO forces Light Mode system-wide UNLESS Battery Saver is active
+     *   (on Android/One UI, Battery Saver can force UI_MODE_NIGHT_YES while getNightMode() stays NO).
+     * - Scheduled modes (MODE_NIGHT_AUTO / MODE_NIGHT_CUSTOM) and unknown values fall back to
+     *   Configuration.uiMode & UI_MODE_NIGHT_MASK.
+     */
+    public static boolean resolveSystemNightMode(int configUiMode,
+                                                 int uiModeManagerNightMode,
+                                                 boolean isPowerSaveActive) {
+        if (uiModeManagerNightMode == UiModeManager.MODE_NIGHT_YES) {
             return true;
         }
-        return false;
+        if (uiModeManagerNightMode == UiModeManager.MODE_NIGHT_NO && !isPowerSaveActive) {
+            return false;
+        }
+        return (configUiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    public static boolean isNowDark(Context context) {
+        return isNowDark(context, null);
+    }
+
+    public static boolean isNowDark(Context context, @Nullable Configuration configOverride) {
+        if (context == null) {
+            return isNowDark(configOverride);
+        }
+        Context appContext = context.getApplicationContext();
+        Configuration config = configOverride != null
+                ? configOverride
+                : appContext.getResources().getConfiguration();
+        int configUiMode = config != null ? config.uiMode : Configuration.UI_MODE_NIGHT_UNDEFINED;
+
+        int managerNightMode = -1;
+        try {
+            UiModeManager uiModeManager = (UiModeManager) appContext.getSystemService(Context.UI_MODE_SERVICE);
+            if (uiModeManager != null) {
+                managerNightMode = uiModeManager.getNightMode();
+            }
+        } catch (RuntimeException ignored) {
+        }
+
+        boolean isPowerSave = DeviceUtil.isPowerSaveMode(appContext);
+        return resolveSystemNightMode(configUiMode, managerNightMode, isPowerSave);
     }
 
     public static boolean isNowDark(Configuration configuration) {
+        if (configuration == null) return false;
         return (configuration.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
     }
 }

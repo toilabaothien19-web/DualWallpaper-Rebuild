@@ -1,0 +1,428 @@
+<?xml version="1.0" encoding="utf-8"?>
+<dev.oneuiproject.oneui.layout.ToolbarLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/crop_toolbar_layout"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    app:expanded="false"
+    app:title="@string/crop_wallpaper_title"
+    tools:context=".ui.activity.CropWallpaperActivity">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        app:layout_location="main_content">
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:background="#000000">
+
+            <de.dlyt.yanndroid.dualwallpaper.ui.view.CropImageView
+                android:id="@+id/crop_image_view"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="@string/crop_wallpaper_hint" />
+
+            <ProgressBar
+                android:id="@+id/crop_progress"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:visibility="gone" />
+        </FrameLayout>
+
+        <!-- Row 1: Scale mode & display profile pills with smooth fading horizontal scroll -->
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/oui_round_and_bgcolor"
+            android:fadingEdgeLength="24dp"
+            android:fillViewport="true"
+            android:requiresFadingEdge="horizontal"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:paddingHorizontal="14dp"
+                android:paddingTop="10dp"
+                android:paddingBottom="4dp">
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/crop_btn_scale_fill"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:layout_marginEnd="8dp"
+                    android:background="@drawable/crop_pill_bg"
+                    android:minWidth="64dp"
+                    android:minHeight="36dp"
+                    android:paddingHorizontal="14dp"
+                    android:stateListAnimator="@null"
+                    android:text="@string/crop_scale_fill"
+                    android:textAllCaps="false"
+                    android:textSize="13sp" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/crop_btn_scale_fit"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:layout_marginEnd="8dp"
+                    android:background="@drawable/crop_pill_bg"
+                    android:minWidth="64dp"
+                    android:minHeight="36dp"
+                    android:paddingHorizontal="14dp"
+                    android:stateListAnimator="@null"
+                    android:text="@string/crop_scale_fit"
+                    android:textAllCaps="false"
+                    android:textSize="13sp" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/crop_btn_scale_stretch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:layout_marginEnd="8dp"
+                    android:background="@drawable/crop_pill_bg"
+                    android:minWidth="64dp"
+                    android:minHeight="36dp"
+                    android:paddingHorizontal="14dp"
+                    android:stateListAnimator="@null"
+                    android:text="@string/crop_scale_stretch"
+                    android:textAllCaps="false"
+                    android:textSize="13sp" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/crop_btn_fit_bg"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:layout_marginEnd="8dp"
+                    android:background="@drawable/crop_pill_bg"
+                    android:minWidth="72dp"
+                    android:minHeight="36dp"
+                    android:paddingHorizontal="14dp"
+                    android:stateListAnimator="@null"
+                    android:text="@string/crop_fit_bg_blur"
+                    android:textAllCaps="false"
+                    android:textSize="13sp"
+                    android:visibility="gone" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/crop_btn_foldable_display"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:background="@drawable/crop_pill_bg"
+                    android:minWidth="80dp"
+                    android:minHeight="36dp"
+                    android:paddingHorizontal="14dp"
+                    android:stateListAnimator="@null"
+                    android:text="@string/crop_foldable_main"
+                    android:textAllCaps="false"
+                    android:textSize="13sp"
+                    android:visibility="gone" />
+
+            </LinearLayout>
+        </HorizontalScrollView>
+
+        <!-- Row 2: Dedicated Overlay & Effects pills (never clipped on narrow screens) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/oui_round_and_bgcolor"
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:paddingHorizontal="14dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="6dp">
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/crop_btn_overlay"
+                android:layout_width="0dp"
+                android:layout_height="36dp"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="1"
+                android:background="@drawable/crop_pill_bg"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:minHeight="36dp"
+                android:paddingHorizontal="12dp"
+                android:stateListAnimator="@null"
+                android:text="@string/crop_overlay_guide"
+                android:textAllCaps="false"
+                android:textSize="13sp" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/crop_btn_effects"
+                android:layout_width="0dp"
+                android:layout_height="36dp"
+                android:layout_weight="1"
+                android:background="@drawable/crop_pill_bg"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:minHeight="36dp"
+                android:paddingHorizontal="12dp"
+                android:stateListAnimator="@null"
+                android:text="@string/crop_effects"
+                android:textAllCaps="false"
+                android:textSize="13sp" />
+
+        </LinearLayout>
+
+        <!-- Collapsible Pre-render Effects Panel -->
+        <ScrollView
+            android:id="@+id/crop_effects_panel"
+            android:layout_width="match_parent"
+            android:layout_height="216dp"
+            android:background="@color/oui_background_color"
+            android:fadeScrollbars="false"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingHorizontal="18dp"
+                android:paddingVertical="10dp">
+
+                <!-- 1-tap Effect Presets -->
+                <HorizontalScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:fadingEdgeLength="24dp"
+                    android:requiresFadingEdge="horizontal"
+                    android:scrollbars="none">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <androidx.appcompat.widget.AppCompatButton
+                            android:id="@+id/crop_preset_original"
+                            android:layout_width="wrap_content"
+                            android:layout_height="34dp"
+                            android:layout_marginEnd="8dp"
+                            android:background="@drawable/crop_pill_bg"
+                            android:minWidth="56dp"
+                            android:minHeight="34dp"
+                            android:paddingHorizontal="12dp"
+                            android:stateListAnimator="@null"
+                            android:text="@string/effect_preset_original"
+                            android:textAllCaps="false"
+                            android:textSize="12sp" />
+
+                        <androidx.appcompat.widget.AppCompatButton
+                            android:id="@+id/crop_preset_gentle_dim"
+                            android:layout_width="wrap_content"
+                            android:layout_height="34dp"
+                            android:layout_marginEnd="8dp"
+                            android:background="@drawable/crop_pill_bg"
+                            android:minWidth="64dp"
+                            android:minHeight="34dp"
+                            android:paddingHorizontal="12dp"
+                            android:stateListAnimator="@null"
+                            android:text="@string/effect_preset_gentle_dim"
+                            android:textAllCaps="false"
+                            android:textSize="12sp" />
+
+                        <androidx.appcompat.widget.AppCompatButton
+                            android:id="@+id/crop_preset_deep_night"
+                            android:layout_width="wrap_content"
+                            android:layout_height="34dp"
+                            android:layout_marginEnd="8dp"
+                            android:background="@drawable/crop_pill_bg"
+                            android:minWidth="64dp"
+                            android:minHeight="34dp"
+                            android:paddingHorizontal="12dp"
+                            android:stateListAnimator="@null"
+                            android:text="@string/effect_preset_deep_night"
+                            android:textAllCaps="false"
+                            android:textSize="12sp" />
+
+                        <androidx.appcompat.widget.AppCompatButton
+                            android:id="@+id/crop_preset_lock_blur"
+                            android:layout_width="wrap_content"
+                            android:layout_height="34dp"
+                            android:background="@drawable/crop_pill_bg"
+                            android:minWidth="64dp"
+                            android:minHeight="34dp"
+                            android:paddingHorizontal="12dp"
+                            android:stateListAnimator="@null"
+                            android:text="@string/effect_preset_lock_blur"
+                            android:textAllCaps="false"
+                            android:textSize="12sp" />
+
+                    </LinearLayout>
+                </HorizontalScrollView>
+
+                <!-- Dimming (0% - 80%) -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/effect_dimming"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/crop_value_dimming"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <SeekBar
+                    android:id="@+id/crop_seek_dimming"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:max="80"
+                    android:paddingVertical="4dp" />
+
+                <!-- Blur (0 - 25) -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/effect_blur"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/crop_value_blur"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <SeekBar
+                    android:id="@+id/crop_seek_blur"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:max="25"
+                    android:paddingVertical="4dp" />
+
+                <!-- Contrast (50% - 150%, default 100% -> progress 50) -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/effect_contrast"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/crop_value_contrast"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <SeekBar
+                    android:id="@+id/crop_seek_contrast"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:max="100"
+                    android:paddingVertical="4dp"
+                    android:progress="50" />
+
+                <!-- Vignette (0% - 100%) -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/effect_vignette"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/crop_value_vignette"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <SeekBar
+                    android:id="@+id/crop_seek_vignette"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:max="100"
+                    android:paddingVertical="4dp" />
+
+                <!-- Grayscale -->
+                <CheckBox
+                    android:id="@+id/crop_check_grayscale"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:minHeight="44dp"
+                    android:text="@string/effect_grayscale"
+                    android:textSize="14sp" />
+
+            </LinearLayout>
+        </ScrollView>
+
+        <!-- Bottom Action Bar -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/oui_round_and_bgcolor"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="8dp">
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/crop_btn_cancel"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:text="@string/crop_cancel" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/crop_btn_reset"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:text="@string/crop_reset" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/crop_btn_done"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:text="@string/crop_done"
+                android:textStyle="bold" />
+
+        </LinearLayout>
+
+    </LinearLayout>
+
+</dev.oneuiproject.oneui.layout.ToolbarLayout>

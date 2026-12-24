@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<wallpaper xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/wallpaper_service_description"
+    android:settingsActivity="de.dlyt.yanndroid.dualwallpaper.ui.activity.MainActivity"
+    android:supportsMultipleDisplays="true"
+    android:thumbnail="@drawable/wallpaper_preview_thumb" />

@@ -1,19 +1,245 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="theme_dark">"Tối"</string>
-    <string name="dialog_delete">"Xóa"</string>
     <string name="home_screen">"Màn hình chính"</string>
-    <string name="theme_light">"Sáng"</string>
     <string name="lock_screen">"Màn hình khóa"</string>
-    <string name="notification_description">"Nhấn để ẩn thông báo này"</string>
-    <string name="preference_time_next_day">"%s ngày tiếp theo"</string>
-    <string name="preference_preview_placeholder">"Chọn"</string>
-    <string name="related_service_notification">"Dịch vụ thông báo"</string>
-    <string name="preference_set_schedule">"Đặt lịch biểu"</string>
-    <string name="dialog_set_wallpaper_as">"Đặt hình nền làm"</string>
-    <string name="about_source_code">"Mã nguồn"</string>
-    <string name="about_translations">"Phiên dịch"</string>
+
+    <string name="theme_dark">"Tối"</string>
+    <string name="theme_light">"Sáng"</string>
+
     <string name="dialog_use_current">"Sử dụng hình nền hiện tại"</string>
+    <string name="dialog_gradient_color">"Màu chuyển sắc"</string>
+    <string name="dialog_delete">"Xóa"</string>
+    <string name="dialog_pick_new_image">"Chọn ảnh mới"</string>
+    <string name="dialog_plain_color">"Màu đơn sắc"</string>
+    <string name="dialog_set_wallpaper_as">"Đặt hình nền làm"</string>
+
+    <string name="preference_time_next_day">"%s ngày hôm sau"</string>
+    <string name="preference_preview_placeholder">"Chọn"</string>
+    <string name="preference_set_schedule">"Đặt lịch biểu"</string>
+    <string name="preference_trigger">"Kích hoạt đổi hình nền"</string>
+    <string name="preference_trigger_theme">"Giao diện thiết bị"</string>
+    <string name="preference_trigger_time">"Theo lịch biểu"</string>
+    <string name="preference_live_wallpaper_title">"Bật tự động đổi theo giao diện"</string>
+    <string name="preference_live_wallpaper_summary">"Đặt DualWallpaper làm hình nền động tĩnh để tự đổi Sáng/Tối mà không cần chạy dịch vụ nền."</string>
+    <string name="preference_exact_alarm_title">"Cho phép hẹn giờ chính xác"</string>
+    <string name="preference_exact_alarm_summary">"Cấp quyền Báo thức và lời nhắc để hình nền tự đổi đúng giờ đã hẹn."</string>
+
+    <string name="wallpaper_service_description">"Tự động chuyển đổi hình nền Màn hình chính và Màn hình khóa theo chế độ Sáng và Tối."</string>
+
+    <string name="related_display_settings">"Cài đặt màn hình"</string>
+    <string name="related_service_notification">"Thông báo dịch vụ"</string>
+    <string name="related_set_live_wallpaper">"Đặt dịch vụ hình nền"</string>
     <string name="related_wallpaper_and_style">"Hình nền và phong cách"</string>
+    <string name="related_app_info">"Thông tin ứng dụng"</string>
+
+    <string name="about_translations">"Bản dịch"</string>
+    <string name="about_source_code">"Mã nguồn"</string>
+    <string name="about_sponsor">"Ủng hộ tác giả gốc"</string>
+    <string name="about_include_prereleases">"Nhận thông báo bản thử nghiệm (Pre-release)"</string>
+
     <string name="notification_title">"Dịch vụ hình nền"</string>
+    <string name="notification_description">"Nhấn để ẩn thông báo này"</string>
+
+    <string name="crop_wallpaper_title">"Căn chỉnh hình nền"</string>
+    <string name="crop_wallpaper_hint">"Chụm để thu phóng và kéo để căn vị trí hình nền"</string>
+    <string name="crop_cancel">"Hủy"</string>
+    <string name="crop_reset">"Đặt lại"</string>
+    <string name="crop_done">"Xong"</string>
+
+    <string name="gradient_start_color">"Màu phía trên"</string>
+    <string name="gradient_end_color">"Màu phía dưới"</string>
+    <string name="gradient_random_colors">"Chọn màu ngẫu nhiên"</string>
+
+    <string name="error_wallpaper_not_supported">"Hình nền hiện tại không được hỗ trợ."</string>
+    <string name="error_storage_permission_not_granted">"Chưa được cấp quyền truy cập bộ nhớ."</string>
+    <string name="error_saving_wallpaper">"Đã xảy ra lỗi khi lưu hình nền."</string>
+    <string name="error_unsupported_image_format">"Định dạng tệp không được hỗ trợ. Vui lòng chọn ảnh tiêu chuẩn (JPG, PNG, WebP, HEIC hoặc AVIF)."</string>
+    <string name="error_use_current_android13">"Android 13 trở lên hạn chế đọc hình nền hệ thống hiện tại. Vui lòng chọn ảnh trực tiếp từ bộ sưu tập."</string>
+    <string name="error_no_browser">"Không tìm thấy trình duyệt web để mở liên kết này."</string>
+    <string name="error_settings_unavailable">"Không thể mở màn hình cài đặt này trên thiết bị của bạn."</string>
+
+    <string name="update_dialog_title">"Có bản cập nhật mới"</string>
+    <string name="update_dialog_title_prerelease">"Có bản thử nghiệm mới (Pre-release)"</string>
+    <string name="update_version_transition">"%1$s → %2$s"</string>
+    <string name="update_no_changelog">"Không có ghi chú phát hành."</string>
+    <string name="update_action_now">"Tải bản cập nhật"</string>
+    <string name="update_action_open_github">"Mở trên GitHub"</string>
+    <string name="update_action_skip_version">"Bỏ qua phiên bản này"</string>
+
+    <string name="dialog_copy_from_light">"Sao chép từ chế độ Sáng"</string>
+    <string name="dialog_copy_from_dark">"Sao chép từ chế độ Tối"</string>
+    <string name="dialog_copy_from_home">"Sao chép từ Màn hình chính"</string>
+    <string name="preview_disabled_badge">"Đã tắt"</string>
+
+    <string name="preference_category_behavior">"Màn hình &amp; Hành vi"</string>
+    <string name="preference_apply_home_title">"Áp dụng cho Màn hình chính"</string>
+    <string name="preference_apply_home_summary">"Cập nhật hình nền Màn hình chính khi đổi giao diện hoặc theo lịch biểu."</string>
+    <string name="preference_apply_lock_title">"Áp dụng cho Màn hình khóa"</string>
+    <string name="preference_apply_lock_summary">"Cập nhật hình nền Màn hình khóa khi đổi giao diện hoặc theo lịch biểu."</string>
+    <string name="preference_wait_screen_off_title">"Đợi tắt màn hình mới đổi"</string>
+    <string name="preference_wait_screen_off_summary">"Chỉ áp dụng cho đổi tự động; thao tác tay vẫn đổi ngay."</string>
+    <string name="preference_diagnostics_title">"Kiểm tra hoạt động nền"</string>
+    <string name="preference_diagnostics_summary">"Kiểm tra tối ưu pin, quyền báo thức chính xác và lần đổi hình nền gần nhất."</string>
+
+    <string name="qs_tile_label">"DualWallpaper"</string>
+    <string name="qs_tile_active">"Đang hoạt động"</string>
+    <string name="qs_tile_disabled">"Đang tắt"</string>
+
+    <string name="crop_scale_fill">"Lấp đầy"</string>
+    <string name="crop_scale_fit">"Vừa khung"</string>
+    <string name="crop_scale_stretch">"Kéo giãn"</string>
+    <string name="crop_fit_bg_blur">"Nền: Mờ"</string>
+    <string name="crop_fit_bg_black">"Nền: Đen"</string>
+    <string name="crop_fit_bg_white">"Nền: Trắng"</string>
+    <string name="crop_overlay_guide">"Lưới căn"</string>
+    <string name="crop_overlay_lock">"Đồng hồ khóa"</string>
+    <string name="crop_overlay_home">"Lưới biểu tượng"</string>
+    <string name="crop_effects">"Hiệu ứng"</string>
+
+    <string name="effect_dimming">"Độ tối"</string>
+    <string name="effect_blur">"Độ mờ"</string>
+    <string name="effect_contrast">"Độ tương phản"</string>
+    <string name="effect_vignette">"Tối góc"</string>
+    <string name="effect_grayscale">"Trắng đen"</string>
+
+    <string name="diagnostics_summary_format">"%1$s · %2$s"</string>
+    <string name="diagnostics_dialog_message">"Pin chạy nền: %1$s\nBáo thức chính xác: %2$s\n\nLần đổi hình nền gần nhất:\n%3$s"</string>
+    <string name="diagnostics_battery_unrestricted">"Không hạn chế"</string>
+    <string name="diagnostics_battery_optimized">"Đang bị tối ưu (có thể trễ đổi nền)"</string>
+    <string name="diagnostics_alarm_granted">"Đã cấp quyền"</string>
+    <string name="diagnostics_alarm_denied">"Chưa cấp quyền (cần cho chế độ Hẹn giờ)"</string>
+    <string name="diagnostics_alarm_auto">"Hỗ trợ tự động"</string>
+    <string name="diagnostics_last_none">"Chưa có ghi nhận nào"</string>
+    <string name="diagnostics_last_value">"%1$s (%2$s)\nTrạng thái: %3$s"</string>
+    <string name="diagnostics_source_theme">"Giao diện thiết bị"</string>
+    <string name="diagnostics_source_time">"Lịch biểu"</string>
+    <string name="diagnostics_source_boot">"Khởi động máy"</string>
+    <string name="diagnostics_source_screen_off">"Khi tắt màn hình"</string>
+    <string name="diagnostics_source_tile">"Cài đặt nhanh"</string>
+    <string name="diagnostics_source_manual">"Thủ công"</string>
+    <string name="diagnostics_source_unknown">"Hệ thống"</string>
+    <string name="diagnostics_status_success">"Thành công"</string>
+    <string name="diagnostics_status_waiting_screen_off">"Đang chờ tắt màn hình"</string>
+    <string name="diagnostics_status_paused">"Đang tạm dừng"</string>
+    <string name="diagnostics_status_skipped">"Bỏ qua (đã áp dụng hoặc đã tắt)"</string>
+    <string name="diagnostics_status_error">"Thất bại"</string>
+    <string name="diagnostics_status_error_detail">"Thất bại (%1$s)"</string>
+    <string name="diagnostics_apply_now">"Áp dụng lại ngay"</string>
+    <string name="diagnostics_apply_triggered">"Đang áp dụng lại hình nền…"</string>
+    <string name="diagnostics_open_battery">"Cài đặt pin"</string>
+    <string name="diagnostics_open_alarm">"Quyền báo thức"</string>
+    <string name="diagnostics_close">"Đóng"</string>
+    <string name="diagnostics_source_routine">"Chế độ &amp; Lịch trình"</string>
+
+    <string name="common_cancel">"Hủy"</string>
+
+    <string name="crop_foldable_main">"Màn hình trong"</string>
+    <string name="crop_foldable_cover">"Màn hình ngoài"</string>
+
+    <string name="preference_foldable_separate_title">"Tách khung Màn hình ngoài &amp; trong"</string>
+    <string name="preference_foldable_separate_summary">"Cho phép căn cắt và lưu hình nền riêng cho Màn hình ngoài và Màn hình trong trên máy gập."</string>
+
+    <string name="preference_category_tools">"Tự động hóa &amp; Sao lưu"</string>
+    <string name="preference_modes_routines_title">"Samsung Chế độ và Lịch trình"</string>
+    <string name="preference_modes_routines_summary">"Kết nối các hành động đổi hình nền nhanh với Modes &amp; Routines hoặc phím tắt ứng dụng."</string>
+    <string name="modes_routines_guide_message">"Bạn có thể kích hoạt DualWallpaper ngay trong Chế độ và Lịch trình (Modes &amp; Routines) của Samsung chỉ với 3 bước:\n\n1. Mở Cài đặt → Chế độ và Lịch trình → Thêm lịch trình.\n2. Chọn điều kiện \"Nếu\" (Chế độ tối, thời gian, cắm sạc, mở ứng dụng...).\n3. Ở mục \"Thì\", chọn Ứng dụng → Mở ứng dụng hoặc thực hiện hành động ứng dụng → DualWallpaper và chọn Sáng / Tối, Bật / Tắt, Bộ Sáng hoặc Bộ Tối.\n\nLưu ý quan trọng (tạo 2 lịch trình riêng): One UI thường không tự đảo ngược hành động phím tắt của ứng dụng bên thứ ba khi kết thúc lịch trình. Nếu bật Chỉ dùng ảnh tĩnh để bám theo Chế độ tối, hãy tạo 2 lịch trình riêng:\n• Lịch trình 1: Nếu Chế độ tối Bật → Thì Bộ Tối\n• Lịch trình 2: Nếu Chế độ tối Tắt → Thì Bộ Sáng\n\nMẹo: Bạn cũng có thể nhấn giữ biểu tượng DualWallpaper để dùng nhanh 4 hành động này."</string>
+
+    <string name="preference_how_it_works_title">"Cách hoạt động &amp; Mẹo One UI"</string>
+    <string name="preference_how_it_works_summary">"Giải thích ngắn về chế độ Live/Tĩnh, phím tắt, mẹo One UI và cập nhật."</string>
+    <string name="how_it_works_dialog_message">"1. Dịch vụ hình nền động vs Chỉ dùng ảnh tĩnh\n• Dịch vụ hình nền động (mặc định): 0 FPS, gần như không tốn pin nền. Trong Cài đặt máy sẽ hiện nhãn \"Live\", nhưng ngoài Màn hình chính vẫn là ảnh tĩnh sắc nét của bạn, lấy đúng bảng màu Material You và tự bắt tức thì Chế độ tối / Tiết kiệm pin.\n• Chỉ dùng ảnh tĩnh: Gỡ nhãn \"Live\" trong Cài đặt, nhưng Android 13–16 không báo đổi Chế độ tối tức thì cho app khi đã đóng — hãy kết hợp Hẹn giờ, Bình minh/Hoàng hôn hoặc 2 lịch trình Samsung Routines.\n\n2. 4 phím tắt &amp; ghi đè tạm thời\n• Nhấn giữ biểu tượng app để dùng Sáng / Tối, Bật / Tắt, Bộ Sáng, Bộ Tối. Các lệnh đổi tay áp dụng ngay (bỏ qua Đợi tắt màn hình) và giữ nguyên cho đến lần bấm tiếp theo hoặc khi hệ thống thực sự đổi Chế độ tối, tới mốc hẹn giờ/mặt trời mới hoặc đổi Tiết kiệm pin.\n\n3. Tránh làm tối kép trên One UI\n• Nếu hình nền Tối bị tối hơn dự kiến, vào Cài đặt → Hình nền và phong cách và tắt \"Làm mờ hình nền khi bật chế độ Tối\".\n\n4. Báo thức chính xác &amp; Pin Không hạn chế\n• Quyền Báo thức chính xác chỉ cần cho chế độ Hẹn giờ hoặc Bình minh / Hoàng hôn. Nên chọn Pin: Không hạn chế để hệ điều hành không làm trễ lúc đổi hình nền.\n\n5. Cập nhật &amp; chuyển từ Debug sang Release\n• Khi cập nhật, app mở trình duyệt tải file .apk trực tiếp từ GitHub Releases (không xin quyền cài gói để sạch trước Google Play Protect). Trước khi gỡ bản thử nghiệm Debug để cài bản Release chính thức, hãy dùng \"Sao lưu cài đặt\" (.zip) để giữ nguyên thiết lập và hình nền."</string>
+
+    <string name="preference_backup_export_title">"Sao lưu cài đặt"</string>
+    <string name="preference_backup_export_summary">"Xuất toàn bộ thiết lập và hình nền (tùy chọn) ra tệp .zip."</string>
+    <string name="preference_backup_import_title">"Khôi phục bản sao lưu"</string>
+    <string name="preference_backup_import_summary">"Khôi phục thiết lập và hình nền từ tệp .zip đã sao lưu trước đó."</string>
+    <string name="backup_include_wallpapers">"Đính kèm các tệp hình nền đã lưu"</string>
+    <string name="backup_action_export">"Sao lưu"</string>
+    <string name="backup_action_restore">"Khôi phục"</string>
+    <string name="backup_export_in_progress">"Đang tạo bản sao lưu…"</string>
+    <string name="backup_export_success">"Đã lưu bản sao lưu (gồm %1$d tệp hình nền)."</string>
+    <string name="backup_export_error">"Không thể xuất tệp sao lưu."</string>
+    <string name="backup_import_in_progress">"Đang khôi phục bản sao lưu…"</string>
+    <string name="backup_import_success">"Đã khôi phục thành công (%1$d tệp hình nền)."</string>
+    <string name="backup_import_invalid">"Tệp đã chọn không phải bản sao lưu DualWallpaper hợp lệ."</string>
+    <string name="backup_picker_unavailable">"Không tìm thấy trình quản lý tệp để chọn vị trí lưu."</string>
+    <string name="backup_restore_confirm_title">"Khôi phục bản sao lưu này?"</string>
+    <string name="backup_restore_confirm_message">"Ngày sao lưu: %1$s\nPhiên bản ứng dụng: %2$s\nHình nền: %3$s\n\nCài đặt hiện tại sẽ được thay thế."</string>
+    <string name="backup_images_included">"Kèm %1$d tệp hình nền"</string>
+    <string name="backup_images_not_included">"Chỉ có cài đặt (không kèm ảnh)"</string>
+
+    <string name="shortcut_toggle_mode_short">"Sáng / Tối"</string>
+    <string name="shortcut_toggle_mode_long">"Đảo nhanh bộ Sáng / Tối"</string>
+    <string name="shortcut_apply_light_short">"Bộ Sáng"</string>
+    <string name="shortcut_apply_light_long">"Áp dụng bộ hình nền Sáng"</string>
+    <string name="shortcut_apply_dark_short">"Bộ Tối"</string>
+    <string name="shortcut_apply_dark_long">"Áp dụng bộ hình nền Tối"</string>
+    <string name="shortcut_toggle_short">"Bật / Tắt"</string>
+    <string name="shortcut_toggle_long">"Bật / Tắt tự động đổi"</string>
+
+    <string name="shortcut_toast_switched_light">"Đã chuyển sang bộ Sáng"</string>
+    <string name="shortcut_toast_switched_dark">"Đã chuyển sang bộ Tối"</string>
+    <string name="shortcut_toast_applied_light">"Đã áp dụng bộ Sáng"</string>
+    <string name="shortcut_toast_applied_dark">"Đã áp dụng bộ Tối"</string>
+    <string name="shortcut_toast_automation_on">"Đã bật tự động đổi hình nền"</string>
+    <string name="shortcut_toast_automation_off">"Đã tắt tự động đổi hình nền"</string>
+    <string name="shortcut_toast_reapplied">"Đang áp dụng lại hình nền hiện tại…"</string>
+
+    <string name="about_maintainer_credit">"Phát triển lại &amp; duy trì bởi FadeX\nDự án gốc của Yanndroid (MIT)"</string>
+
+    <string name="preference_trigger_sun">"Bình minh / Hoàng hôn"</string>
+    <string name="preference_sun_location_title">"Vị trí Mặt trời"</string>
+    <string name="sun_location_not_set">"Chưa chọn (mặc định 06:00 – 18:00)"</string>
+    <string name="sun_location_not_set_with_times">"Chưa chọn · Mặc định %1$s – %2$s"</string>
+    <string name="sun_location_summary_format">"%1$s · Bình minh %2$s · Hoàng hôn %3$s"</string>
+    <string name="sun_location_polar_fallback">"%1$s · Vùng cực địa (dùng mặc định %2$s – %3$s)"</string>
+    <string name="sun_location_manual_option">"Nhập tọa độ thủ công (Vĩ độ / Kinh độ)"</string>
+    <string name="sun_location_manual_title">"Nhập tọa độ thủ công"</string>
+    <string name="sun_manual_lat_label">"Vĩ độ (-90 đến 90)"</string>
+    <string name="sun_manual_lat_hint">"Ví dụ: 21.0285"</string>
+    <string name="sun_manual_lon_label">"Kinh độ (-180 đến 180)"</string>
+    <string name="sun_manual_lon_hint">"Ví dụ: 105.8542"</string>
+    <string name="sun_manual_invalid">"Vui lòng nhập vĩ độ (-90..90) và kinh độ (-180..180) hợp lệ."</string>
+    <string name="preference_sun_offsets_title">"Độ lệch Bình minh / Hoàng hôn"</string>
+    <string name="preference_sun_offsets_default">"Bình minh 0 phút · Hoàng hôn 0 phút"</string>
+    <string name="sun_offsets_summary_format">"Bình minh %1$s phút · Hoàng hôn %2$s phút"</string>
+    <string name="sun_offset_sunrise_label">"Độ lệch Bình minh: %1$s phút"</string>
+    <string name="sun_offset_sunset_label">"Độ lệch Hoàng hôn: %1$s phút"</string>
+
+    <string name="effect_preset_original">"Gốc"</string>
+    <string name="effect_preset_gentle_dim">"Dịu nhẹ"</string>
+    <string name="effect_preset_deep_night">"Đêm sâu"</string>
+    <string name="effect_preset_lock_blur">"Mờ nền khóa"</string>
+
+    <string name="preference_create_dark_from_light_title">"Tạo bộ Tối từ bộ Sáng"</string>
+    <string name="preference_create_dark_from_light_summary">"Tự dựng sẵn hình nền Tối (làm tối hoặc làm mờ) từ bộ ảnh Sáng hiện có chỉ với 1 chạm."</string>
+    <string name="create_dark_scope_title">"Phạm vi áp dụng"</string>
+    <string name="create_dark_scope_both">"Cả hai (Màn hình chính &amp; khóa)"</string>
+    <string name="create_dark_preset_title">"Hiệu ứng áp dụng"</string>
+    <string name="create_dark_preset_gentle" formatted="false">"Dịu nhẹ (tối 30%)"</string>
+    <string name="create_dark_preset_deep" formatted="false">"Đêm sâu (tối 55% + tương phản &amp; tối góc)"</string>
+    <string name="create_dark_preset_blur_dim">"Mờ + Tối (kiểu màn hình khóa)"</string>
+    <string name="create_dark_action_generate">"Tạo ngay"</string>
+    <string name="create_dark_in_progress">"Đang tạo bộ hình nền Tối…"</string>
+    <string name="create_dark_success">"Đã tạo %1$d hình nền Tối từ bộ ảnh Sáng."</string>
+    <string name="create_dark_no_light_source">"Chưa có ảnh Sáng ở màn hình đã chọn. Vui lòng chọn ảnh Sáng trước."</string>
+
+    <string name="preference_power_save_dark_title">"Tự chuyển bộ Tối khi bật Tiết kiệm pin"</string>
+    <string name="preference_power_save_dark_summary">"Tự chuyển sang bộ Tối khi bật Tiết kiệm pin và quay lại bình thường khi tắt."</string>
+    <string name="preference_power_save_dark_summary_static_note">"Cần dịch vụ hình nền động để tự bắt tức thì (hãy tắt chế độ Chỉ dùng ảnh tĩnh)."</string>
+
+    <string name="preference_static_only_title">"Chỉ dùng ảnh tĩnh"</string>
+    <string name="preference_static_only_summary">"Gỡ nhãn Live trong Cài đặt máy; không tự đổi tức thì theo Chế độ tối trừ khi dùng Hẹn giờ hoặc Samsung Routines."</string>
+    <string name="static_only_confirm_title">"Bật chế độ Chỉ dùng ảnh tĩnh?"</string>
+    <string name="static_only_confirm_message">"Ưu điểm:\n• Gỡ nhãn \"Live\" và hiển thị đúng ảnh xem trước Màn hình chính trong Hình nền và phong cách của One UI.\n• Hoạt động tốt với Hẹn giờ, Bình minh / Hoàng hôn, Modes &amp; Routines hoặc phím tắt tay.\n\nHạn chế:\n• Trên Android 13–16, khi không gắn dịch vụ hình nền động, app không còn tự bắt tức thì sự kiện đổi Chế độ tối hay Tiết kiệm pin khi đã đóng.\n\nMẹo Samsung Routines:\n• One UI thường không tự đảo ngược hành động phím tắt bên thứ ba. Hãy tạo 2 lịch trình riêng:\n  1) Chế độ tối Bật → DualWallpaper: Bộ Tối\n  2) Chế độ tối Tắt → DualWallpaper: Bộ Sáng"</string>
+    <string name="static_only_confirm_enable">"Bật ngay"</string>
+    <string name="static_only_enabled_toast">"Đã bật Chỉ dùng ảnh tĩnh và áp lại hình nền tĩnh."</string>
+    <string name="static_only_disabled_title">"Đã tắt Chỉ dùng ảnh tĩnh"</string>
+    <string name="static_only_disabled_message">"Để khôi phục tự động đổi tức thì theo Giao diện thiết bị, hãy gắn lại dịch vụ hình nền DualWallpaper."</string>
+    <string name="static_only_live_disabled_toast">"Hãy tắt mục \"Chỉ dùng ảnh tĩnh\" trước khi gắn dịch vụ hình nền."</string>
+
+    <string name="preference_oneui_double_dimming_title">"Mẹo: Tránh làm tối kép trên One UI"</string>
+    <string name="preference_oneui_double_dimming_summary">"Nếu ảnh nền Tối bị tối hơn dự kiến, hãy vào Cài đặt → Hình nền và phong cách và tắt \"Làm mờ hình nền khi bật chế độ Tối\"."</string>
+
+    <string name="diagnostics_source_sun">"Bình minh / Hoàng hôn"</string>
+    <string name="diagnostics_source_power_save">"Tiết kiệm pin"</string>
 </resources>

@@ -1,50 +1,116 @@
 plugins {
     id 'com.android.application'
-    id 'com.hyperdevs.poeditor'
 }
 
-def locales = file('src/main/res').listFiles(new FilenameFilter() {
+def resDir = file('src/main/res')
+def localeDirs = resDir.listFiles(new FilenameFilter() {
     @Override
     boolean accept(File dir, String name) {
-        return name.matches('values-.*') && new File(dir, name).list().contains('strings.xml')
+        if (!name.matches('values-.*')) return false
+        File subDir = new File(dir, name)
+        String[] children = subDir.list()
+        return children != null && Arrays.asList(children).contains('strings.xml')
     }
-}).collect { it.name.substring(7) }
+})
+def locales = localeDirs != null ? localeDirs.collect { it.name.substring(7) }.sort() : []
+
+def baseVersionCode = 310
+def baseVersionName = "0.3.1"
+def rawRunNumber = System.getenv("GITHUB_RUN_NUMBER")
+def ciRunNumber = (rawRunNumber != null && rawRunNumber.isInteger()) ? Integer.parseInt(rawRunNumber) : 0
+def computedVersionCode = baseVersionCode + ciRunNumber
+def debugVersionSuffix = ciRunNumber > 0 ? "-b${ciRunNumber}" : ""
 
 println("Locales: " + locales.join(', '))
+println("Build Version: versionCode=${computedVersionCode}, releaseVersionName=${baseVersionName}, debugVersionName=${baseVersionName}${debugVersionSuffix}")
 
 android {
     namespace "de.dlyt.yanndroid.dualwallpaper"
-    compileSdk 34
+    compileSdk 35
 
     defaultConfig {
         applicationId "de.dlyt.yanndroid.dualwallpaper"
         minSdk 26
-        targetSdk 33 //can't use 33: https://issuetracker.google.com/u/2/issues/237124750
-        versionCode 8
-        versionName "2.0.2"
+        targetSdk 35
+        versionCode computedVersionCode
+        versionName baseVersionName
 
-        resConfigs locales
+        if (!locales.isEmpty()) {
+            resourceConfigurations += locales
+        }
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    def ciDebugKeystore = file("ci-debug.keystore")
+    def keystoreFilePath = System.getenv("KEYSTORE_FILE")
+    def keystorePassword = System.getenv("KEYSTORE_PASSWORD")
+    def releaseKeyAlias = System.getenv("KEY_ALIAS")
+    def releaseKeyPassword = System.getenv("KEY_PASSWORD")
+    def hasReleaseSigning = keystoreFilePath != null && !keystoreFilePath.isEmpty() &&
+            new File(keystoreFilePath).isFile() &&
+            keystorePassword != null && !keystorePassword.isEmpty() &&
+            releaseKeyAlias != null && !releaseKeyAlias.isEmpty() &&
+            releaseKeyPassword != null && !releaseKeyPassword.isEmpty()
+
+    signingConfigs {
+        debug {
+            if (ciDebugKeystore.isFile()) {
+                storeFile ciDebugKeystore
+                storePassword "android"
+                keyAlias "androiddebugkey"
+                keyPassword "android"
+            }
+        }
+        if (hasReleaseSigning) {
+            release {
+                storeFile file(keystoreFilePath)
+                storePassword keystorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
     }
 
     buildTypes {
         release {
             minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
         }
         debug {
             applicationIdSuffix ".debug"
+            if (!debugVersionSuffix.isEmpty()) {
+                versionNameSuffix debugVersionSuffix
+            }
             debuggable true
+            signingConfig signingConfigs.debug
         }
     }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
     }
-}
 
-apply from: '../../_POEditor/dualwallpaper.gradle'
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds true
+        htmlReport true
+        xmlReport true
+    }
+}
 
 configurations.all {
     exclude group: 'androidx.appcompat', module: 'appcompat'
@@ -58,7 +124,7 @@ configurations.all {
 }
 
 dependencies {
-    implementation 'io.github.oneuiproject:design:1.2.5'
+    implementation 'io.github.oneuiproject:design:1.2.6'
     implementation 'io.github.oneuiproject.sesl:appcompat:1.4.0'
     implementation 'io.github.oneuiproject.sesl:material:1.5.0'
     implementation 'io.github.oneuiproject.sesl:recyclerview:1.4.0'
@@ -66,5 +132,6 @@ dependencies {
     implementation 'io.github.oneuiproject.sesl:picker-color:1.1.0'
     implementation 'io.github.oneuiproject.sesl:picker-basic:1.2.0'
 
-    implementation 'com.google.android.play:app-update:2.1.0'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
 }

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_toggle_mode"
+        android:shortcutId="toggle_mode"
+        android:shortcutLongLabel="@string/shortcut_toggle_mode_long"
+        android:shortcutShortLabel="@string/shortcut_toggle_mode_short">
+        <intent
+            android:action="de.dlyt.yanndroid.dualwallpaper.action.TOGGLE_MODE"
+            android:targetClass="de.dlyt.yanndroid.dualwallpaper.ui.activity.ShortcutActionActivity"
+            android:targetPackage="de.dlyt.yanndroid.dualwallpaper" />
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_toggle"
+        android:shortcutId="toggle_automation"
+        android:shortcutLongLabel="@string/shortcut_toggle_long"
+        android:shortcutShortLabel="@string/shortcut_toggle_short">
+        <intent
+            android:action="de.dlyt.yanndroid.dualwallpaper.action.TOGGLE_AUTOMATION"
+            android:targetClass="de.dlyt.yanndroid.dualwallpaper.ui.activity.ShortcutActionActivity"
+            android:targetPackage="de.dlyt.yanndroid.dualwallpaper" />
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_light"
+        android:shortcutId="apply_light"
+        android:shortcutLongLabel="@string/shortcut_apply_light_long"
+        android:shortcutShortLabel="@string/shortcut_apply_light_short">
+        <intent
+            android:action="de.dlyt.yanndroid.dualwallpaper.action.APPLY_LIGHT"
+            android:targetClass="de.dlyt.yanndroid.dualwallpaper.ui.activity.ShortcutActionActivity"
+            android:targetPackage="de.dlyt.yanndroid.dualwallpaper" />
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_dark"
+        android:shortcutId="apply_dark"
+        android:shortcutLongLabel="@string/shortcut_apply_dark_long"
+        android:shortcutShortLabel="@string/shortcut_apply_dark_short">
+        <intent
+            android:action="de.dlyt.yanndroid.dualwallpaper.action.APPLY_DARK"
+            android:targetClass="de.dlyt.yanndroid.dualwallpaper.ui.activity.ShortcutActionActivity"
+            android:targetPackage="de.dlyt.yanndroid.dualwallpaper" />
+    </shortcut>
+
+</shortcuts>

@@ -1,14 +1,12 @@
 package de.dlyt.yanndroid.dualwallpaper.ui.dialog;
 
 import android.content.Context;
-import android.graphics.Bitmap;
 import android.graphics.Color;
-import android.graphics.Point;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.view.LayoutInflater;
-import android.view.ViewGroup;
+import android.view.View;
 import android.widget.ImageView;
-import android.widget.LinearLayout;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.AppCompatImageView;
@@ -16,7 +14,6 @@ import androidx.appcompat.widget.AppCompatImageView;
 import java.util.Random;
 
 import de.dlyt.yanndroid.dualwallpaper.R;
-import de.dlyt.yanndroid.dualwallpaper.utils.BitmapUtil;
 
 public class GradientPickerDialog {
 
@@ -27,10 +24,11 @@ public class GradientPickerDialog {
     private final Context mContext;
     private final AlertDialog mDialog;
     private final Callback mCallback;
+    private final Random mRandom = new Random();
 
-    private ImageView mPreviewImage;
-    private AppCompatImageView mStartPick;
-    private AppCompatImageView mEndPick;
+    private final ImageView mPreviewImage;
+    private final AppCompatImageView mStartPick;
+    private final AppCompatImageView mEndPick;
 
     private int mStartColor;
     private int mEndColor;
@@ -40,7 +38,7 @@ public class GradientPickerDialog {
         this.mCallback = callback;
         randomColor();
 
-        LinearLayout content = (LinearLayout) LayoutInflater.from(this.mContext).inflate(R.layout.dialog_gradient_picker, (ViewGroup) null);
+        View content = LayoutInflater.from(this.mContext).inflate(R.layout.dialog_gradient_picker, null);
         mPreviewImage = content.findViewById(R.id.gradient_preview);
         mStartPick = content.findViewById(R.id.gradient_start_pick);
         mEndPick = content.findViewById(R.id.gradient_end_pick);
@@ -49,15 +47,19 @@ public class GradientPickerDialog {
             mStartColor = color;
             updatePreview();
         }, mStartColor).show());
+
         mEndPick.setOnClickListener(v -> new ColorPickerDialog(mContext, color -> {
             mEndColor = color;
             updatePreview();
         }, mEndColor).show());
-        content.findViewById(R.id.gradient_random).setOnClickListener(v -> {
-            randomColor();
-            updatePreview();
-        });
 
+        View randomButton = content.findViewById(R.id.gradient_random);
+        if (randomButton != null) {
+            randomButton.setOnClickListener(v -> {
+                randomColor();
+                updatePreview();
+            });
+        }
 
         this.mDialog = new AlertDialog.Builder(mContext)
                 .setTitle(R.string.dialog_gradient_color)
@@ -73,25 +75,34 @@ public class GradientPickerDialog {
     }
 
     private void randomColor() {
-        Random random = new Random();
-        mStartColor = -(random.nextInt(-Color.BLACK - 1) + 1);
-        mEndColor = -(random.nextInt(-Color.BLACK - 1) + 1);
+        mStartColor = Color.rgb(mRandom.nextInt(256), mRandom.nextInt(256), mRandom.nextInt(256));
+        mEndColor = Color.rgb(mRandom.nextInt(256), mRandom.nextInt(256), mRandom.nextInt(256));
     }
 
+    /**
+     * Uses a lightweight hardware-accelerated GradientDrawable for zero-bitmap-allocation
+     * instant preview updates.
+     */
     private void updatePreview() {
-        new Thread(() -> {
-            Bitmap preview = BitmapUtil.gradientColor(new Point(300, 500), mStartColor, mEndColor);
-            mPreviewImage.post(() -> {
-                mPreviewImage.setImageBitmap(preview);
-                mStartPick.setImageDrawable(getPickIcon(mStartColor));
-                mEndPick.setImageDrawable(getPickIcon(mEndColor));
-            });
-        }).start();
+        GradientDrawable previewDrawable = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{mStartColor, mEndColor}
+        );
+        mPreviewImage.setImageDrawable(previewDrawable);
+        mStartPick.setImageDrawable(getPickIcon(mStartColor));
+        mEndPick.setImageDrawable(getPickIcon(mEndColor));
     }
 
-    private GradientDrawable getPickIcon(int color) {
-        GradientDrawable drawable = (GradientDrawable) mContext.getDrawable(dev.oneuiproject.oneui.design.R.drawable.oui_preference_color_picker_preview).mutate();
-        drawable.setColor(color);
-        return drawable;
+    private Drawable getPickIcon(int color) {
+        Drawable raw = mContext.getDrawable(dev.oneuiproject.oneui.design.R.drawable.oui_preference_color_picker_preview);
+        if (raw instanceof GradientDrawable) {
+            GradientDrawable drawable = (GradientDrawable) raw.mutate();
+            drawable.setColor(color);
+            return drawable;
+        }
+        GradientDrawable fallback = new GradientDrawable();
+        fallback.setShape(GradientDrawable.OVAL);
+        fallback.setColor(color);
+        return fallback;
     }
 }

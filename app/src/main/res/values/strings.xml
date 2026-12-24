@@ -22,20 +22,228 @@
     <string name="preference_trigger">"Trigger"</string>
     <string name="preference_trigger_theme">"Device theme"</string>
     <string name="preference_trigger_time">"Time"</string>
+    <string name="preference_live_wallpaper_title">"Activate automatic theme switching"</string>
+    <string name="preference_live_wallpaper_summary">"Set DualWallpaper as your Live Wallpaper to switch automatically with Light/Dark mode without a background service."</string>
+    <string name="preference_exact_alarm_title">"Allow exact schedule timing"</string>
+    <string name="preference_exact_alarm_summary">"Grant Alarms &amp; reminders permission so scheduled wallpaper changes happen on time."</string>
+
+    <string name="wallpaper_service_description">"Automatically switches your Home and Lock screen wallpapers between Light and Dark mode."</string>
 
     <string name="related_display_settings">"Display Settings"</string>
     <string name="related_service_notification">"Service Notification"</string>
+    <string name="related_set_live_wallpaper">"Set Live Wallpaper"</string>
     <string name="related_wallpaper_and_style">"Wallpaper and Style"</string>
+    <string name="related_app_info">"App Info"</string>
 
     <string name="about_translations">"Translations"</string>
     <string name="about_source_code">"Source Code"</string>
     <string name="about_sponsor">"Sponsor"</string>
+    <string name="about_include_prereleases">"Include pre-release updates"</string>
 
     <string name="notification_title">"Wallpaper Service"</string>
     <string name="notification_description">"Click to hide this notification"</string>
 
+    <string name="crop_wallpaper_title">"Adjust wallpaper"</string>
+    <string name="crop_wallpaper_hint">"Pinch to zoom and drag to align wallpaper"</string>
+    <string name="crop_cancel">"Cancel"</string>
+    <string name="crop_reset">"Reset"</string>
+    <string name="crop_done">"Done"</string>
+
+    <string name="gradient_start_color">"Top color"</string>
+    <string name="gradient_end_color">"Bottom color"</string>
+    <string name="gradient_random_colors">"Randomize colors"</string>
+
     <string name="error_wallpaper_not_supported">"Your current wallpaper is not supported."</string>
     <string name="error_storage_permission_not_granted">"Storage permission not granted."</string>
     <string name="error_saving_wallpaper">"Error while saving wallpaper."</string>
+    <string name="error_unsupported_image_format">"This file format is not supported. Please select a standard image (JPG, PNG, WebP, HEIC, or AVIF)."</string>
+    <string name="error_use_current_android13">"Android 13 and newer restrict reading the current system wallpaper. Please pick the image from your gallery instead."</string>
+    <string name="error_no_browser">"No web browser found to open this link."</string>
+    <string name="error_settings_unavailable">"Unable to open this settings screen on your device."</string>
+
+    <string name="update_dialog_title">"Update available"</string>
+    <string name="update_dialog_title_prerelease">"Pre-release update available"</string>
+    <string name="update_version_transition">"%1$s → %2$s"</string>
+    <string name="update_no_changelog">"No release notes provided."</string>
+    <string name="update_action_now">"Download update"</string>
+    <string name="update_action_open_github">"Open on GitHub"</string>
+    <string name="update_action_skip_version">"Skip this version"</string>
+
+    <string name="dialog_copy_from_light">"Copy from Light mode"</string>
+    <string name="dialog_copy_from_dark">"Copy from Dark mode"</string>
+    <string name="dialog_copy_from_home">"Copy from Home screen"</string>
+    <string name="preview_disabled_badge">"Off"</string>
+
+    <string name="preference_category_behavior">"Screens &amp; Behavior"</string>
+    <string name="preference_apply_home_title">"Apply to Home screen"</string>
+    <string name="preference_apply_home_summary">"Update the Home screen wallpaper when switching themes or schedules."</string>
+    <string name="preference_apply_lock_title">"Apply to Lock screen"</string>
+    <string name="preference_apply_lock_summary">"Update the Lock screen wallpaper when switching themes or schedules."</string>
+    <string name="preference_wait_screen_off_title">"Wait for screen off"</string>
+    <string name="preference_wait_screen_off_summary">"Applies to automatic triggers only; manual actions still switch immediately."</string>
+    <string name="preference_diagnostics_title">"Background diagnostics"</string>
+    <string name="preference_diagnostics_summary">"Check battery settings, exact alarm permission, and last wallpaper update."</string>
+
+    <string name="qs_tile_label">"DualWallpaper"</string>
+    <string name="qs_tile_active">"Active"</string>
+    <string name="qs_tile_disabled">"Off"</string>
+
+    <string name="crop_scale_fill">"Fill"</string>
+    <string name="crop_scale_fit">"Fit"</string>
+    <string name="crop_scale_stretch">"Stretch"</string>
+    <string name="crop_fit_bg_blur">"Bg: Blur"</string>
+    <string name="crop_fit_bg_black">"Bg: Black"</string>
+    <string name="crop_fit_bg_white">"Bg: White"</string>
+    <string name="crop_overlay_guide">"Guide"</string>
+    <string name="crop_overlay_lock">"Clock guide"</string>
+    <string name="crop_overlay_home">"Icon grid"</string>
+    <string name="crop_effects">"Effects"</string>
+
+    <string name="effect_dimming">"Dimming"</string>
+    <string name="effect_blur">"Blur"</string>
+    <string name="effect_contrast">"Contrast"</string>
+    <string name="effect_vignette">"Vignette"</string>
+    <string name="effect_grayscale">"Grayscale"</string>
+
+    <string name="diagnostics_summary_format">"%1$s · %2$s"</string>
+    <string name="diagnostics_dialog_message">"Battery background: %1$s\nExact alarm: %2$s\n\nLast wallpaper update:\n%3$s"</string>
+    <string name="diagnostics_battery_unrestricted">"Unrestricted"</string>
+    <string name="diagnostics_battery_optimized">"Optimized (may delay switching)"</string>
+    <string name="diagnostics_alarm_granted">"Allowed"</string>
+    <string name="diagnostics_alarm_denied">"Not allowed (required for exact schedule)"</string>
+    <string name="diagnostics_alarm_auto">"Supported automatically"</string>
+    <string name="diagnostics_last_none">"No activity recorded yet"</string>
+    <string name="diagnostics_last_value">"%1$s (%2$s)\nStatus: %3$s"</string>
+    <string name="diagnostics_source_theme">"Device theme"</string>
+    <string name="diagnostics_source_time">"Schedule"</string>
+    <string name="diagnostics_source_boot">"Device boot"</string>
+    <string name="diagnostics_source_screen_off">"Screen off"</string>
+    <string name="diagnostics_source_tile">"Quick Settings"</string>
+    <string name="diagnostics_source_manual">"Manual"</string>
+    <string name="diagnostics_source_unknown">"System"</string>
+    <string name="diagnostics_status_success">"Applied"</string>
+    <string name="diagnostics_status_waiting_screen_off">"Waiting for screen off"</string>
+    <string name="diagnostics_status_paused">"Paused"</string>
+    <string name="diagnostics_status_skipped">"Skipped (already applied or disabled)"</string>
+    <string name="diagnostics_status_error">"Failed"</string>
+    <string name="diagnostics_status_error_detail">"Failed (%1$s)"</string>
+    <string name="diagnostics_apply_now">"Apply now"</string>
+    <string name="diagnostics_apply_triggered">"Applying wallpaper…"</string>
+    <string name="diagnostics_open_battery">"Battery settings"</string>
+    <string name="diagnostics_open_alarm">"Alarm permission"</string>
+    <string name="diagnostics_close">"Close"</string>
+    <string name="diagnostics_source_routine">"Modes &amp; Routines"</string>
+
+    <string name="common_cancel">"Cancel"</string>
+
+    <string name="crop_foldable_main">"Main screen"</string>
+    <string name="crop_foldable_cover">"Cover screen"</string>
+
+    <string name="preference_foldable_separate_title">"Separate Cover &amp; Main crops"</string>
+    <string name="preference_foldable_separate_summary">"Allow saving distinct wallpaper framing for the Cover screen and unfolded Main screen."</string>
+
+    <string name="preference_category_tools">"Automation &amp; Backup"</string>
+    <string name="preference_modes_routines_title">"Samsung Modes &amp; Routines"</string>
+    <string name="preference_modes_routines_summary">"Connect instant wallpaper actions to Samsung Routines or app icon shortcuts."</string>
+    <string name="modes_routines_guide_message">"You can trigger DualWallpaper directly from Samsung Modes &amp; Routines in 3 steps:\n\n1. Open Settings → Modes and Routines → Add routine.\n2. Choose your \"If\" trigger (Dark mode, time, charging, app opened, etc.).\n3. Under \"Then\", choose Apps → Open an app or do an app action → DualWallpaper, and pick Light / Dark, On / Off, Light set, or Dark set.\n\nImportant (2-routine tip): Samsung One UI does not automatically reverse third-party app shortcut actions when a routine ends. To follow Dark mode in Static-only mode, create 2 separate routines:\n• Routine 1: If Dark mode is On → Then Dark set\n• Routine 2: If Dark mode is Off → Then Light set\n\nTip: You can also long-press the DualWallpaper app icon for the same 4 quick actions."</string>
+
+    <string name="preference_how_it_works_title">"How it works &amp; One UI tips"</string>
+    <string name="preference_how_it_works_summary">"Quick guide to live vs. static mode, shortcuts, One UI tips, and updates."</string>
+    <string name="how_it_works_dialog_message">"1. Live Wallpaper Service vs. Static-Only Mode\n• Live service (default): 0 FPS, near-zero battery. One UI Settings shows a \"Live\" badge, but your real Home screen still renders your crisp static wallpaper with full Material You colors and instant Dark Mode / Battery Saver switching.\n• Static-only mode: Removes the \"Live\" badge, but Android 13–16 won't notify closed apps of instant Dark Mode changes—pair it with Schedule, Sunrise/Sunset, or 2 Samsung Routines.\n\n2. 4 App Shortcuts &amp; Temporary Override\n• Long-press the app icon for Light / Dark, On / Off, Light set, or Dark set. Manual Light/Dark selections apply immediately (even if Wait for Screen Off is on) and stay active until your next tap or until the OS genuinely toggles Dark Mode, hits the next schedule/sun boundary, or toggles Battery Saver.\n\n3. Avoid Double-Dimming on One UI\n• If Dark wallpapers look darker than expected, open Settings → Wallpaper and style and turn off \"Dim wallpaper when Dark mode is on\".\n\n4. Exact Alarm &amp; Unrestricted Battery\n• Exact alarm permission is only needed for Fixed Schedule or Sunrise/Sunset. Setting Battery to Unrestricted prevents Android from delaying background transitions.\n\n5. Updates &amp; Switching Debug → Release\n• Updates open in your system browser to download the .apk directly from GitHub Releases (no package-install permission, keeping Google Play Protect clean). Before replacing a Debug build with an official Release build, export a .zip backup first so you can restore all settings and wallpapers."</string>
+
+    <string name="preference_backup_export_title">"Back up settings"</string>
+    <string name="preference_backup_export_summary">"Save your preferences and optional wallpapers to a .zip file."</string>
+    <string name="preference_backup_import_title">"Restore backup"</string>
+    <string name="preference_backup_import_summary">"Restore preferences and wallpapers from a previously exported .zip file."</string>
+    <string name="backup_include_wallpapers">"Include saved wallpapers"</string>
+    <string name="backup_action_export">"Back up"</string>
+    <string name="backup_action_restore">"Restore"</string>
+    <string name="backup_export_in_progress">"Creating backup…"</string>
+    <string name="backup_export_success">"Backup saved (%1$d wallpaper files included)."</string>
+    <string name="backup_export_error">"Failed to export backup file."</string>
+    <string name="backup_import_in_progress">"Restoring backup…"</string>
+    <string name="backup_import_success">"Backup restored (%1$d wallpaper files restored)."</string>
+    <string name="backup_import_invalid">"Selected file is not a valid DualWallpaper backup."</string>
+    <string name="backup_picker_unavailable">"No file manager available to choose a backup location."</string>
+    <string name="backup_restore_confirm_title">"Restore this backup?"</string>
+    <string name="backup_restore_confirm_message">"Backup date: %1$s\nApp version: %2$s\nWallpapers: %3$s\n\nYour current settings will be replaced."</string>
+    <string name="backup_images_included">"%1$d wallpaper files included"</string>
+    <string name="backup_images_not_included">"Settings only (no images)"</string>
+
+    <string name="shortcut_toggle_mode_short">"Light / Dark"</string>
+    <string name="shortcut_toggle_mode_long">"Switch Light / Dark wallpapers"</string>
+    <string name="shortcut_apply_light_short">"Light set"</string>
+    <string name="shortcut_apply_light_long">"Apply Light wallpapers"</string>
+    <string name="shortcut_apply_dark_short">"Dark set"</string>
+    <string name="shortcut_apply_dark_long">"Apply Dark wallpapers"</string>
+    <string name="shortcut_toggle_short">"On / Off"</string>
+    <string name="shortcut_toggle_long">"Toggle automatic switching"</string>
+
+    <string name="shortcut_toast_switched_light">"Switched to Light wallpapers"</string>
+    <string name="shortcut_toast_switched_dark">"Switched to Dark wallpapers"</string>
+    <string name="shortcut_toast_applied_light">"Applied Light wallpapers"</string>
+    <string name="shortcut_toast_applied_dark">"Applied Dark wallpapers"</string>
+    <string name="shortcut_toast_automation_on">"Automatic switching enabled"</string>
+    <string name="shortcut_toast_automation_off">"Automatic switching turned off"</string>
+    <string name="shortcut_toast_reapplied">"Re-applying current wallpaper…"</string>
+
+    <string name="about_maintainer_credit">"Rebuilt &amp; maintained by FadeX\nOriginal project by Yanndroid (MIT)"</string>
+
+    <string name="preference_trigger_sun">"Sunrise / Sunset"</string>
+    <string name="preference_sun_location_title">"Sun location"</string>
+    <string name="sun_location_not_set">"Not set (default 06:00 – 18:00)"</string>
+    <string name="sun_location_not_set_with_times">"Not set · Default %1$s – %2$s"</string>
+    <string name="sun_location_summary_format">"%1$s · Sunrise %2$s · Sunset %3$s"</string>
+    <string name="sun_location_polar_fallback">"%1$s · Polar region (fallback %2$s – %3$s)"</string>
+    <string name="sun_location_manual_option">"Enter coordinates manually (Latitude / Longitude)"</string>
+    <string name="sun_location_manual_title">"Manual coordinates"</string>
+    <string name="sun_manual_lat_label">"Latitude (-90 to 90)"</string>
+    <string name="sun_manual_lat_hint">"e.g. 21.0285"</string>
+    <string name="sun_manual_lon_label">"Longitude (-180 to 180)"</string>
+    <string name="sun_manual_lon_hint">"e.g. 105.8542"</string>
+    <string name="sun_manual_invalid">"Please enter a valid latitude (-90..90) and longitude (-180..180)."</string>
+    <string name="preference_sun_offsets_title">"Sunrise / Sunset offset"</string>
+    <string name="preference_sun_offsets_default">"Sunrise 0 min · Sunset 0 min"</string>
+    <string name="sun_offsets_summary_format">"Sunrise %1$s min · Sunset %2$s min"</string>
+    <string name="sun_offset_sunrise_label">"Sunrise offset: %1$s min"</string>
+    <string name="sun_offset_sunset_label">"Sunset offset: %1$s min"</string>
+
+    <string name="effect_preset_original">"Original"</string>
+    <string name="effect_preset_gentle_dim">"Gentle dim"</string>
+    <string name="effect_preset_deep_night">"Deep night"</string>
+    <string name="effect_preset_lock_blur">"Lock blur"</string>
+
+    <string name="preference_create_dark_from_light_title">"Create Dark set from Light set"</string>
+    <string name="preference_create_dark_from_light_summary">"Generate pre-rendered dimmed or blurred Dark wallpapers from your saved Light set in one tap."</string>
+    <string name="create_dark_scope_title">"Target screens"</string>
+    <string name="create_dark_scope_both">"Both (Home &amp; Lock)"</string>
+    <string name="create_dark_preset_title">"Dark effect preset"</string>
+    <string name="create_dark_preset_gentle" formatted="false">"Gentle dim (30%)"</string>
+    <string name="create_dark_preset_deep" formatted="false">"Deep night (55% + contrast &amp; vignette)"</string>
+    <string name="create_dark_preset_blur_dim">"Blur + dim (Lock style)"</string>
+    <string name="create_dark_action_generate">"Generate"</string>
+    <string name="create_dark_in_progress">"Generating Dark wallpapers…"</string>
+    <string name="create_dark_success">"Created %1$d Dark wallpaper(s) from your Light set."</string>
+    <string name="create_dark_no_light_source">"No Light wallpaper found for the selected screen(s). Please pick a Light wallpaper first."</string>
+
+    <string name="preference_power_save_dark_title">"Dark wallpaper in Power saving"</string>
+    <string name="preference_power_save_dark_summary">"Automatically switches to Dark wallpapers while Battery Saver is on and restores normal mode when off."</string>
+    <string name="preference_power_save_dark_summary_static_note">"Requires the Live Wallpaper service for instant detection (turn off Static wallpapers only)."</string>
+
+    <string name="preference_static_only_title">"Static wallpapers only"</string>
+    <string name="preference_static_only_summary">"Removes the Live label in system Settings; won\'t instantly follow Dark mode unless using Schedule or Samsung Routines."</string>
+    <string name="static_only_confirm_title">"Enable Static-only mode?"</string>
+    <string name="static_only_confirm_message">"Pros:\n• Removes the \"Live\" label and shows the real static Home preview in One UI Wallpaper &amp; Style.\n• Works seamlessly with Schedule, Sunrise/Sunset, Modes &amp; Routines, and quick shortcuts.\n\nLimitations:\n• On Android 13–16, without the wallpaper service attached, DualWallpaper cannot instantly detect OS Dark Mode or Power Saving changes while closed.\n\nSamsung Routines tip:\n• One UI does not automatically reverse third-party app actions. Create 2 separate routines instead:\n  1) Dark mode On → DualWallpaper: Dark set\n  2) Dark mode Off → DualWallpaper: Light set"</string>
+    <string name="static_only_confirm_enable">"Enable"</string>
+    <string name="static_only_enabled_toast">"Static-only mode enabled and static wallpapers applied."</string>
+    <string name="static_only_disabled_title">"Static-only mode turned off"</string>
+    <string name="static_only_disabled_message">"To restore instant automatic switching with Device Theme, set DualWallpaper as your wallpaper service again."</string>
+    <string name="static_only_live_disabled_toast">"Turn off \"Static wallpapers only\" first to attach the wallpaper service."</string>
+
+    <string name="preference_oneui_double_dimming_title">"Tip: Avoid double-dimming on One UI"</string>
+    <string name="preference_oneui_double_dimming_summary">"If Dark wallpapers look darker than expected, open Settings → Wallpaper and style and turn off \"Dim wallpaper when Dark mode is on\"."</string>
+
+    <string name="diagnostics_source_sun">"Sunrise / Sunset"</string>
+    <string name="diagnostics_source_power_save">"Power saving"</string>
 
 </resources>
